@@ -1,0 +1,6 @@
+6f5a1aaaa01a362677c2fc1b491d71f5a99bf3fa b2.13 windows=success iphone=success release=success
+total 138168
+-rw-r--r-- 1 runner runner 31832945 Dec 28 19:27 GojoMotion-Mac.zip
+-rw-r--r-- 1 runner runner 36786602 Dec 28 19:27 GojoMotion-Setup.exe
+-rw-r--r-- 1 runner runner 36496368 Dec 28 19:27 GojoMotion.apk
+-rw-r--r-- 1 runner runner 36358573 Dec 28 19:27 GojoMotion.ipa
