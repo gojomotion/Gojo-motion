@@ -1,0 +1,56 @@
+# Push a v* tag: builds the Windows installer and the iPhone IPA from that commit and attaches them to a GitHub release.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: npm ci
+      - run: npm run desktop
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "dist/GojoMotion-Setup.exe\ndist/GojoMotion.html" }
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node build.mjs
+      - run: sh ios/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone, path: dist/GojoMotion.ipa }
+  release:
+    needs: [windows, iphone]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - name: Create the release
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l files
+          test -f files/GojoMotion-Setup.exe && test -f files/GojoMotion.ipa
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion $GITHUB_REF_NAME" --notes "B1 beta build" --latest
+      - name: Record the result
+        if: always()
+        run: |
+          mkdir out && cd out
+          { echo "$GITHUB_SHA $GITHUB_REF_NAME windows=${{ needs.windows.result }} iphone=${{ needs.iphone.result }} release=${{ steps.publish.outcome }}"; ls -l ../files || true; } > status.txt
+          git init -q -b release-status
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -qm status
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" release-status
