@@ -1,4 +1,4 @@
-# Mac app and Android APK. Results (and the build log) land on the `packages` branch.
+# Mac app and Android APK (retriggered for the B1.1 Mac zip). Results (and the build log) land on the `packages` branch.
 name: Mac and Android
 on:
   workflow_dispatch:
