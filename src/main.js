@@ -1,7 +1,8 @@
+import { onRemoteChange, start as startSync } from './sync.js';
 import { RELEASE } from './site.js';
 import { project, assets, state, newLayer, uid, projectEnd, activeAt, valueAt, setValue, toggleKey, keyIndex, isKeyed, TRANSFORM } from './model.js';
 import { packProject, openProject, autosave, useThumbnail, isSaved } from './store.js';
-import { showHome, homeOpen } from './home.js';
+import { showHome, homeOpen, refreshHome } from './home.js';
 import { freezeFrame } from './freeze.js';
 import { toggleMarker, nextMarker, previousMarker, detectBeats, audioOf } from './markers.js';
 import { shapeSource } from './shapes.js';
@@ -408,6 +409,13 @@ setInterval(keep, 1500);
 document.addEventListener('visibilitychange', keep);
 showHome({ onOpen: entered, onError: toast });
 startTranslating();
+onRemoteChange(({ current }) => {
+  refreshHome();
+  if (!current || homeOpen()) return;
+  if (project.layers.length) { history.length = 0; future.length = 0; dirty = true; app.refresh(); toast('Updated from your other device.'); }
+  else { toast('This project was deleted on your other device.'); goHome(); }
+});
+startSync();
 if (storedLang()) firstLaunch();
 else chooseLanguage({ first: true }); // before anything else; the page reloads once chosen
 window.gojo = { project, state, assets, app, exportVideo, packProject, openProject };

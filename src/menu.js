@@ -3,7 +3,7 @@ import { project, state, uid } from './model.js';
 import { h } from './inspector.js';
 import { tr } from './i18n.js';
 import { toCode, fromCode } from './share.js';
-import qrcode from 'qrcode-generator';
+import { qrFor } from './qr.js';
 import { shareLink, linkedCode } from './site.js';
 
 let close = () => {};
@@ -70,17 +70,6 @@ function codeBox(title, value, action, run) {
   document.body.append(box); box.showModal(); area.select();
   return box;
 }
-/** A QR picture of the share link; long codes do not fit in one. */
-function qrFor(text) {
-  try {
-    const qr = qrcode(0, 'L'); qr.addData(text); qr.make();
-    const n = qr.getModuleCount(), cell = Math.max(2, Math.floor(300 / (n + 8))), size = (n + 8) * cell;
-    const canvas = h('canvas', { width: size, height: size, class: 'qr', 'aria-label': 'QR code of the share link' }), g = canvas.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#000';
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect((x + 4) * cell, (y + 4) * cell, cell, cell);
-    return canvas;
-  } catch { return h('p', { class: 'hint' }, 'This one is too long for a QR code. Send the link or code instead.'); }
-}
 const copyText = async (app, text, done) => {
   try { await navigator.clipboard.writeText(text); }
   catch { const t = h('textarea', {}, text); document.querySelector('.codebox').append(t); t.select(); document.execCommand('copy'); t.remove(); }
@@ -90,7 +79,7 @@ const shareCode = async (app, l) => {
   const code = await toCode(styleOf(l));
   const box = codeBox('Share code (effects, keyframes, blending)', code, 'Copy code', () => copyText(app, code, 'Code copied.'));
   box.querySelector('.chips').prepend(h('button', { onclick: () => copyText(app, shareLink(code), 'Link copied.') }, 'Copy link'));
-  box.append(qrFor(shareLink(code)));
+  box.append(qrFor(shareLink(code), 'QR code of the share link'));
 };
 const useCode = (app, l) => {
   const box = codeBox('Paste a share code or link', '', 'Apply to this layer', async (area, box) => {

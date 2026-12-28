@@ -1,0 +1,13 @@
+# Gojo Motion cloud sync. Stays on the Workers Free plan: no payment method, limits error instead of billing.
+# Deploy: npx wrangler deploy (needs CLOUDFLARE_API_TOKEN). Run locally: npx wrangler dev
+name = "gojo-sync"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "SPACES"
+class_name = "Space"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Space"]

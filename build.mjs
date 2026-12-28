@@ -30,3 +30,9 @@ cpSync('dist/site', 'dist/pages/app', { recursive: true });
 cpSync('dist/ai', 'dist/pages/app/ai', { recursive: true });
 writeFileSync('dist/pages/version.json', JSON.stringify({ version }));
 writeFileSync('dist/pages/index.html', readFileSync('src/download.html', 'utf8').replaceAll('VERSION', version));
+// For hot updates: the iPhone and Android apps compare version.txt and fetch these two files.
+writeFileSync('dist/version.txt', version);
+mkdirSync('dist/pages/hot/ai', { recursive: true });
+cpSync('dist/GojoMotion.html', 'dist/pages/hot/GojoMotion.html');
+cpSync('dist/ai/engine.js', 'dist/pages/hot/ai/engine.js');
+writeFileSync('dist/pages/hot/version.txt', version);

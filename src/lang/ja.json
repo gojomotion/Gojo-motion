@@ -237,5 +237,16 @@
  "New home screen tools: Upscale quality, Interpolate frames and HDR method": "ホーム画面に新ツール：高画質化、フレーム補間、HDRメソッド",
  "Sharpen": "シャープ",
  "Cubic out is now one of the ready-made curves": "cubic out がプリセットカーブに追加されました",
- "Oscillate reworked to work like Alight Motion: Direction, Wave, Phase and smooth frequency ramps": "Oscillate を Alight Motion と同じ動きに作り直しました：方向、波形、位相、滑らかな周波数変化"
+ "Oscillate reworked to work like Alight Motion: Direction, Wave, Phase and smooth frequency ramps": "Oscillate を Alight Motion と同じ動きに作り直しました：方向、波形、位相、滑らかな周波数変化",
+ "Sync": "同期",
+ "Sync your devices": "端末を同期",
+ "Synced": "同期済み",
+ "Syncing…": "同期中…",
+ "Show QR code": "QRコードを表示",
+ "Connect to phone": "スマホと接続",
+ "Connect to PC": "PCと接続",
+ "Connect your devices": "端末を接続",
+ "Scan": "スキャン",
+ "Connect your phone and PC: scan a QR code once and your projects stay in sync": "スマホとPCを接続：QRを一度読み取るとプロジェクトが同期されます",
+ "iPhone and Android apps now update themselves, no new download needed": "iPhoneとAndroidのアプリは自動で更新されます（再ダウンロード不要）"
 }

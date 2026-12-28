@@ -1,5 +1,7 @@
 // Projects screen: cards with previews grouped by day, search, import, new project.
 import { listProjects, loadProject, newProject, deleteProject, renameProject, openProject } from './store.js';
+import { connectDialog, linkedSync, canSync } from './connect.js';
+import { onStatus } from './sync.js';
 import { h } from './inspector.js';
 import { showControls } from './help.js';
 import { chooseLanguage, storedLang, tr } from './i18n.js';
@@ -8,6 +10,10 @@ import { onOpen as openPopups, linkedCode, RELEASE } from './site.js';
 
 const root = () => document.getElementById('home');
 export const homeOpen = () => !root().hidden;
+let redrawHome = () => {};
+const ON_PHONE = /iPhone|iPad|iPod|Android/.test(navigator.userAgent);
+/** Shows projects that arrived from another device. */
+export const refreshHome = () => { if (homeOpen()) redrawHome(); };
 let query = '';
 
 const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -17,7 +23,7 @@ export async function showHome({ onOpen, onError }) {
   const app = { onOpen, onError };
   const attempt = async fn => { try { await fn(); } catch (e) { onError(e.message); } };
   const enter = () => { root().hidden = true; onOpen(); };
-  const list = h('div', {});
+  const list = h('div', {}), syncLine = h('p', { class: 'hint syncline', role: 'status' });
   async function draw() {
     const all = await listProjects(), shown = all.filter(p => p.name.toLowerCase().includes(query.toLowerCase()));
     const groups = Map.groupBy ? Map.groupBy(shown, p => day(p.updated)) : shown.reduce((m, p) => m.set(day(p.updated), [...(m.get(day(p.updated)) ?? []), p]), new Map());
@@ -45,15 +51,22 @@ export async function showHome({ onOpen, onError }) {
       h('button', { onclick: showControls }, 'Controls'),
       h('button', { 'data-lang-open': '', onclick: () => chooseLanguage() }, 'Language'),
       h('button', { onclick: () => file.click() }, 'Import project'), file,
-      ),
+      canSync() ? h('button', { class: 'primary', 'data-connect': '', onclick: () => connectDialog(draw) }, ON_PHONE ? 'Connect to PC' : 'Connect to phone') : '',
+            ),
     h('div', { class: 'hometools' },
       [['upscale', '⤢', 'Upscale quality'], ['interpolate', '≫', 'Interpolate frames'], ['hdr', '☀', 'HDR method']].map(([id, glyph, name]) =>
         h('button', { 'data-ai': id, onclick: () => openTool(id) }, h('b', {}, glyph), name))),
     h('div', { class: 'homemain' }, create), // FPS method is off: TikTok played its uploads slowed down
     h('p', { class: 'hint release' }, RELEASE),
+    syncLine,
     list);
   root().hidden = false;
   if (linkedCode()) list.before(h('p', { class: 'update' }, 'You opened a share link. Open a project, long-press a clip, then Paste share code.'));
   if (storedLang()) openPopups();
   await draw().catch(e => app.onError(`Could not read your projects: ${e.message}`));
+  onStatus(text => (syncLine.textContent = text));
+  redrawHome = draw;
+  // opened by the camera app from another device's QR code
+  const incoming = linkedSync();
+  if (incoming && canSync()) { history.replaceState(null, '', location.pathname + location.search); connectDialog(draw, incoming); }
 }

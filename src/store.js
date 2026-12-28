@@ -101,3 +101,30 @@ export async function deleteProject(id) {
   const used = new Set((await request((await store('doc')).getAll())).flatMap(d => d.assets.map(a => a.id)));
   for (const key of await request((await store('media')).getAllKeys())) if (!used.has(key)) { await request((await store('media', 'readwrite')).delete(key)); stored.delete(key); }
 }
+
+// ---- what cloud sync needs ----
+export const currentId = () => current;
+/** The open project has edits that are not in the library yet. */
+export const pending = () => project.layers.length > 0 && saved !== JSON.stringify(project);
+export const flushNow = () => flush();
+export async function allDocs() {
+  const docs = await store('doc'), [keys, values] = await Promise.all([request(docs.getAllKeys()), request(docs.getAll())]);
+  return new Map(keys.map((k, i) => [k, values[i]]));
+}
+export const getMedia = async id => request((await store('media')).get(id));
+export const putMedia = async (id, file) => { await request((await store('media', 'readwrite')).put(file, id)); stored.add(id); };
+/** Writes a document that came from another device. Its media must already be stored. */
+export async function putDoc(id, doc) {
+  await chain.catch(() => {});
+  const old = await request((await store('doc')).get(id));
+  await request((await store('doc', 'readwrite')).put({ ...doc, updated: Date.now(), thumb: doc.thumb || old?.thumb || '' }, id));
+}
+/** Re-reads the open project after another device changed it, keeping the playhead. */
+export async function reloadCurrent() {
+  const time = state.time, selected = state.selected, id = current;
+  saved = JSON.stringify(project); // nothing of ours to flush
+  await loadProject(id);
+  state.time = time; state.selected = project.layers.some(l => l.id === selected) ? selected : null;
+}
+/** The open project was deleted or moved aside; further edits start a new entry. */
+export const detach = id => { if (id === current) { current = uid(); saved = ''; } };

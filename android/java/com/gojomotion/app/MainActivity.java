@@ -38,13 +38,19 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         web.addJavascriptInterface(new Files(), "GojoFiles");
+        web.addJavascriptInterface(new Object(), "GojoHot"); // tells the page its updates arrive by themselves
+        final Updater updater = new Updater(this);
+        final java.io.File downloaded = updater.choose();
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
                 if (!HOST.equals(url.getHost())) return null;
                 String path = url.getPath().substring(1);
                 String type = path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "text/javascript" : "application/octet-stream";
-                try { return new WebResourceResponse(type, "utf-8", getAssets().open(path)); }
+                try {
+                    java.io.File newer = downloaded == null || path.contains("..") ? null : new java.io.File(downloaded, path);
+                    return new WebResourceResponse(type, "utf-8", newer != null && newer.isFile() ? new java.io.FileInputStream(newer) : getAssets().open(path));
+                }
                 catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, null); }
             }
             // Only the app's own pages stay inside: the file bridge must never be reachable from a website.
@@ -53,7 +59,10 @@ public class MainActivity extends Activity {
                 if ("https".equals(request.getUrl().getScheme())) startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
                 return true;
             }
-            @Override public void onPageFinished(WebView view, String url) { view.evaluateJavascript(SAVER, null); }
+            @Override public void onPageFinished(WebView view, String url) {
+                view.evaluateJavascript(SAVER, null);
+                view.postDelayed(() -> view.evaluateJavascript("!!window.gojo", ok -> { if ("true".equals(ok)) updater.booted(); }), 1500);
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -72,6 +81,7 @@ public class MainActivity extends Activity {
             }
         });
         web.loadUrl("https://" + HOST + "/GojoMotion.html");
+        updater.check();
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {

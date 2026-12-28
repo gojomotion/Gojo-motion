@@ -23,6 +23,8 @@ final class EditorController: UIViewController, WKNavigationDelegate, WKUIDelega
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
+        // tells the page its updates arrive by themselves
+        config.userContentController.addUserScript(WKUserScript(source: "window.GOJO_HOT = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -34,8 +36,15 @@ final class EditorController: UIViewController, WKNavigationDelegate, WKUIDelega
             web.topAnchor.constraint(equalTo: safe.topAnchor), web.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
             web.leadingAnchor.constraint(equalTo: safe.leadingAnchor), web.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
         ])
-        if let page = Bundle.main.url(forResource: "GojoMotion", withExtension: "html") {
-            web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+        let folder = Updater.choose()
+        web.loadFileURL(folder.appendingPathComponent("GojoMotion.html"), allowingReadAccessTo: folder)
+        Updater.check()
+    }
+
+    // A page that got as far as starting the app is good.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            webView.evaluateJavaScript("!!window.gojo") { ok, _ in if ok as? Bool == true { Updater.booted() } }
         }
     }
 

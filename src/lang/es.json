@@ -232,5 +232,16 @@
  "New home screen tools: Upscale quality, Interpolate frames and HDR method": "Nuevas herramientas en inicio: Mejorar calidad, Interpolar fotogramas y Método HDR",
  "Sharpen": "Enfocar",
  "Cubic out is now one of the ready-made curves": "Cubic out ya está entre las curvas predeterminadas",
- "Oscillate reworked to work like Alight Motion: Direction, Wave, Phase and smooth frequency ramps": "Oscillate rehecho para funcionar como en Alight Motion: dirección, onda, fase y rampas de frecuencia suaves"
+ "Oscillate reworked to work like Alight Motion: Direction, Wave, Phase and smooth frequency ramps": "Oscillate rehecho para funcionar como en Alight Motion: dirección, onda, fase y rampas de frecuencia suaves",
+ "Sync": "Sincronizar",
+ "Sync your devices": "Sincroniza tus dispositivos",
+ "Synced": "Sincronizado",
+ "Syncing…": "Sincronizando…",
+ "Show QR code": "Mostrar código QR",
+ "Connect to phone": "Conectar al teléfono",
+ "Connect to PC": "Conectar al PC",
+ "Connect your devices": "Conecta tus dispositivos",
+ "Scan": "Escanear",
+ "Connect your phone and PC: scan a QR code once and your projects stay in sync": "Conecta tu teléfono y PC: escanea un QR una vez y tus proyectos quedan sincronizados",
+ "iPhone and Android apps now update themselves, no new download needed": "Las apps de iPhone y Android ahora se actualizan solas, sin descargar de nuevo"
 }

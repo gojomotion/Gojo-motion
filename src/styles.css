@@ -208,3 +208,5 @@ a.btn{text-decoration:none;display:inline-block}
 @media (max-width:560px){.popup{width:86vw;min-height:32vh;padding:18px}}
 .langpick button:not(.x){width:min(260px,100%);min-height:42px;font-size:16px}.langpick button.on{border-color:#2ee6c5;color:#2ee6c5}.langpick button.primary.on,.langpick button.primary{color:#fff}
 #home .release{text-align:center;margin:6px 0 0}
+.connect canvas.qr{display:block;margin:0 auto;max-width:100%;height:auto;border-radius:8px}.connect .stack{display:flex;flex-direction:column;gap:8px;margin:12px 0}.connect .stack button{padding:12px}.connect form input{flex:1;min-width:0}.synckey{font:600 14px ui-monospace,monospace;text-align:center;word-break:break-all;user-select:all}#home .syncline{text-align:center;margin:2px 0 0}
+.connect ol,.connect ul{padding-left:20px;line-height:1.7}.connect a{color:var(--accent)}.connect header h2{font-size:18px}

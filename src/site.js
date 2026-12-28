@@ -2,7 +2,8 @@
 import { h } from './inspector.js';
 
 /** The version name people see. package.json keeps a numeric version for update checks. */
-export const RELEASE = 'Gojo Motion B1.1 (public beta)';
+export const RELEASE = 'Gojo Motion B1.2 (public beta)';
+export const RELEASES = 'https://github.com/gojomotion/Gojo-motion/releases/latest/download/';
 export const SITE = 'https://gojomotion.github.io/Gojo-motion/';
 
 /** A share code as a link that opens the web app with the code ready to apply. */
@@ -11,8 +12,8 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
-  'Cubic out is now one of the ready-made curves',
-  'Oscillate reworked to work like Alight Motion: Direction, Wave, Phase and smooth frequency ramps',
+  'Connect your phone and PC: scan a QR code once and your projects stay in sync',
+  'iPhone and Android apps now update themselves, no new download needed',
 ];
 
 const LAST = 'gojo-motion-version', SNOOZE = 'gojo-motion-update-later', DAY = 24 * 3600e3;
@@ -33,7 +34,7 @@ function popup(title, body, buttons, dismiss) {
 
 /** The installer for the device this is running on. */
 function download() {
-  const ua = navigator.userAgent, base = 'https://github.com/gojomotion/Gojo-motion/releases/latest/download/';
+  const ua = navigator.userAgent, base = RELEASES;
   const file = /Android/.test(ua) ? 'GojoMotion.apk' : /iPhone|iPad|iPod/.test(ua) ? 'GojoMotion.ipa' : /Windows/.test(ua) ? 'GojoMotion-Setup.exe' : /Mac/.test(ua) ? 'GojoMotion-Mac.zip' : '';
   return file ? base + file : SITE;
 }
@@ -49,6 +50,7 @@ export async function onOpen() {
   const last = get(LAST), returning = last ? newer(__VERSION__, last) : hadApp;
   set(LAST, __VERSION__);
   if (returning) popup('What\'s new', h('ul', {}, WHATS_NEW.map(line => h('li', {}, line))), [['Got it', null, true]]);
+  if (window.GOJO_HOT || window.GojoHot) return; // the app fetches new versions itself
   if (Date.now() - Number(get(SNOOZE) ?? 0) < DAY) return;
   try { // offline or unpublished just means no popup
     const { version } = await (await fetch(`${SITE}version.json`, { cache: 'no-store' })).json();

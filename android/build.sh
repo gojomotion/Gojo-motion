@@ -7,7 +7,7 @@ jar="$ANDROID_HOME/platforms/$(ls "$ANDROID_HOME/platforms" | grep -E '^android-
 out=dist/android
 rm -rf $out dist/GojoMotion-unsigned.apk
 mkdir -p $out/classes $out/assets $out/dex
-cp dist/GojoMotion.html $out/assets/
+cp dist/GojoMotion.html dist/version.txt $out/assets/
 cp -R dist/ai $out/assets/
 "$tools/aapt2" compile --dir android/res -o $out/res.zip
 "$tools/aapt2" link -o $out/base.apk -I "$jar" --manifest android/AndroidManifest.xml -A $out/assets $out/res.zip
