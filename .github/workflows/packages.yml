@@ -1,0 +1,47 @@
+# Mac app and Android APK. Results (and the build log) land on the `packages` branch.
+name: Mac and Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['mac/**', 'android/**', '.github/workflows/packages.yml']
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && node build.mjs
+      - run: sh mac/build.sh > mac.log 2>&1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: "mac.log\ndist/GojoMotion-Mac.zip" }
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && node build.mjs
+      - run: sh android/build.sh > android.log 2>&1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android, path: "android.log\ndist/GojoMotion-unsigned.apk" }
+  publish:
+    needs: [mac, android]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - run: |
+          mkdir out && find files -type f -exec cp {} out/ \;
+          cd out && echo "$GITHUB_SHA mac=${{ needs.mac.result }} android=${{ needs.android.result }}" > status.txt
+          git init -q -b packages
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -qm "Packages $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" packages
