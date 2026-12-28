@@ -13,8 +13,8 @@ let close = () => {};
 /** items: [label, action] pairs; a falsy entry is skipped, an entry without an action is a heading. */
 export function popup(items, x, y) {
   close();
-  const menu = h('div', { class: 'menu', role: 'menu' }, items.filter(Boolean).map(([label, action]) =>
-    action ? h('button', { role: 'menuitem', onclick: () => { close(); action(); } }, label) : h('small', {}, label)));
+  const menu = h('div', { class: 'menu', role: 'menu' }, items.filter(Boolean).map(([label, action, attrs]) =>
+    action ? h('button', { ...attrs, role: 'menuitem', onclick: () => { close(); action(); } }, label) : h('small', {}, label)));
   const outside = e => { if (!menu.contains(e.target)) close(); };
   const key = e => { if (e.key === 'Escape') close(); };
   close = () => { menu.remove(); removeEventListener('pointerdown', outside, true); removeEventListener('keydown', key, true); };

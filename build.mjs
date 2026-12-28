@@ -21,6 +21,7 @@ const pack = (name, file) => writeFileSync(`dist/ai/${name}.js`, `(window.GOJO_A
 pack('runtime', 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm');
 pack('rife', 'models/rife-4.25-fp32.onnx');
 pack('esrgan', 'models/realesr-animevideov3.onnx');
+pack('real', 'models/realesr-general-x4v3.onnx');
 cpSync('models/LICENSES.txt', 'dist/ai/LICENSES.txt');
 
 // The public site: a download page, the web app under app/, and version.json for update notices.

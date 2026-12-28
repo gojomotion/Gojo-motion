@@ -21,7 +21,7 @@ const TOOLS = {
     note: o => `Half speed, ${Math.round(o.fps)} fps, ${o.codecLabel}${o.constantQuality ? '' : ' (this device only offers bitrate control, not constant quality)'}.` },
   upscale: { title: 'Upscale quality', done: 'Upscale quality done',
     option: { key: 'gojo-scale', label: 'Upscale by', initial: '2', values: [['2', '2x'], ['3', '3x'], ['4', '4x']] },
-    run: async (file, v, run) => { const ai = await engine(), gpu = await ai.hasGpu(); const card = await ai.gpuName(); run.where(card ? `Running on your GPU (${card}).` : 'No GPU access: light mode, a resize and sharpen, not AI.'); run.say('Loading the AI model…'); return { ...(await ai.upscale(file, { ...run, gpu, scale: +v, sharp: remembered('gojo-sharpen', '1') === '1' })), light: !gpu }; },
+    run: async (file, v, run) => { const ai = await engine(), gpu = await ai.hasGpu(); const card = await ai.gpuName(); run.where(card ? `Running on your GPU (${card}).` : 'No GPU access: light mode, a resize and sharpen, not AI.'); run.say('Loading the AI model…'); return { ...(await ai.upscale(file, { ...run, gpu, scale: +v, sharp: remembered('gojo-sharpen', '1') === '1', footage: remembered('gojo-footage', 'anime') })), light: !gpu }; },
     name: o => `${o.width}x${o.height}`, note: o => (o.light ? 'Light mode (resize and sharpen, not AI).' : 'Real-ESRGAN AI.') },
   interpolate: { title: 'Interpolate frames', done: 'Interpolation done', confirm: 'Interpolate',
     option: { key: 'gojo-fps', label: 'Output frame rate', initial: PHONE ? '60' : '120', values: [['60', '60 fps'], ['120', '120 fps'], ['240', '240 fps']] },
@@ -57,7 +57,9 @@ function start(kind, file) {
     const sharpen = kind === 'upscale' && h('label', { class: 'prop' }, h('span', {}, 'Sharpen'), h('input', { type: 'checkbox', 'aria-label': 'Sharpen', ...(remembered('gojo-sharpen', '1') === '1' && { checked: '' }), onchange: e => remember('gojo-sharpen', e.target.checked ? '1' : '0') }));
     const select = h('label', { class: 'prop' }, h('span', {}, tool.option.label), h('select', { 'aria-label': tool.option.label, onchange: e => { value = e.target.value; remember(tool.option.key, value); } },
       tool.option.values.map(([v, text]) => h('option', { value: v, selected: v === value && '' }, text))));
-    return sharpen ? h('div', {}, select, sharpen) : select;
+    const footage = kind === 'upscale' && h('label', { class: 'prop' }, h('span', {}, 'Footage'), h('select', { 'aria-label': 'Footage', onchange: e => remember('gojo-footage', e.target.value) },
+      [['anime', 'Anime and drawings'], ['real', 'Real life (camera)']].map(([v, text]) => h('option', { value: v, selected: v === remembered('gojo-footage', 'anime') && '' }, text))));
+    return sharpen ? h('div', {}, footage, select, sharpen) : select;
   };
   const ask = (message, go) => {
     title.textContent = tool.title;
@@ -66,6 +68,7 @@ function start(kind, file) {
   };
   async function run() {
     abort = new AbortController();
+    title.textContent = tool.title;
     const mine = abort, where = h('p', { class: 'hint where' }), status = h('p', { class: 'hint', role: 'status' }, 'Starting…'), bar = h('progress', { max: 1, value: 0 });
     body.replaceChildren(where, status, bar, h('div', { class: 'chips' }, h('button', { onclick: close }, 'Cancel')));
     let began = 0, from = 0;
@@ -90,9 +93,13 @@ function start(kind, file) {
     const name = `${file.name.replace(/\.[^.]+$/, '')}_${tool.name(out)}.${out.ext ?? 'mp4'}`;
     title.textContent = tool.done;
     box.lastResult = out;
+    // one tap to try the other footage model on the same clip
+    const real = remembered('gojo-footage', 'anime') === 'real';
+    const other = kind === 'upscale' && (!out.light || window.GOJO_FORCE_WASM) && h('button', { class: 'wide', 'data-footage': '', onclick: () => { remember('gojo-footage', real ? 'anime' : 'real'); run(); } }, real ? 'Redo for anime footage' : 'Redo for real-life footage');
     body.replaceChildren(h('video', { src: url, controls: '', loop: '', playsinline: '' }),
       h('p', { class: 'hint', role: 'status' }, `${out.width}x${out.height}, ${(out.blob.size / 1e6).toFixed(1)} MB. ${tool.note(out)}`),
       h('div', { class: 'chips' }, h('a', { class: 'btn primary', href: url, download: name, id: 'export-result' }, 'Export'), h('button', { onclick: close }, 'Cancel')),
+      ...(other ? [other] : []),
       ...(tool.option ? [h('details', {}, h('summary', {}, 'Change setting and redo'), chooser(), h('button', { onclick: run }, 'Redo'))] : []));
   }
   if (tool.confirm) ask('', tool.confirm); else run();

@@ -4,6 +4,7 @@ import { project, state, assets, isHidden } from './model.js';
 import { h, selected, section, closeSection } from './inspector.js';
 import { parentChoices, setParent } from './layers.js';
 import { popup, layerMenu } from './menu.js';
+import { tr } from './i18n.js';
 
 /** Wide screens get the desktop arrangement, narrow ones the phone arrangement. */
 export const wide = matchMedia('(min-width:900px)');
@@ -15,9 +16,10 @@ const TITLES = { transform: 'Move & Transform', effects: 'Effects', blend: 'Blen
 
 function more(app, l, x, y) {
   const fit = mode => () => app.compose(l, mode), visual = l.type !== 'audio';
-  const framed = l.type === 'video' || l.type === 'image';
+  const sized = ['video', 'image', 'shape'].includes(l.type);
+  const sizing = (mode, label) => sized && [`${l.fit === mode ? '✓ ' : ''}${tr(label)}`, fit(mode), { 'data-fit': mode }];
   popup([
-    framed && ['Fit to canvas', fit('contain')], framed && ['Fill canvas', fit('cover')], framed && ['Stretch to canvas', fit('stretch')],
+    sizing('contain', 'Fit to composition'), sizing('cover', 'Fill composition area'), sizing('stretch', 'Stretch to composition area'),
     l.type === 'video' && assets.get(l.assetId)?.audioBuffer && ['Extract audio', () => app.extractAudio(l)],
     l.type === 'video' && ['Freeze frame', press('freeze')],
     assets.get(l.assetId)?.audioBuffer && ['Beat markers', () => app.findBeats(l)],

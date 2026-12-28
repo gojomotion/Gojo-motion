@@ -330,5 +330,13 @@
   "Fit to composition": "Ajustar à composição",
   "Fill composition area": "Preencher a área da composição",
   "Stretch to composition area": "Esticar até a área da composição",
-  "Shapes can fit, fill or stretch to the composition": "Formas podem ajustar, preencher ou esticar na composição"
+  "Shapes can fit, fill or stretch to the composition": "Formas podem ajustar, preencher ou esticar na composição",
+  "Footage": "Tipo de vídeo",
+  "Anime and drawings": "Anime e desenhos",
+  "Real life (camera)": "Vida real (câmera)",
+  "Install the newest version to get the real-life model.": "Instale a versão mais recente para usar o modelo de vida real.",
+  "Redo for real-life footage": "Refazer para vídeo real",
+  "Redo for anime footage": "Refazer para anime",
+  "Upscale quality has a new real-life footage model for sharper camera video": "Melhorar qualidade tem um novo modelo para vídeo real, com mais nitidez",
+  "Fit, Fill and Stretch to composition moved to the ⋯ menu on a clip": "Ajustar, preencher e esticar na composição agora ficam no menu ⋯ do clipe"
 }

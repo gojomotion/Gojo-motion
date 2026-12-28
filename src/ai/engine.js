@@ -199,8 +199,10 @@ export function upscaleSize(width, height, scale) {
   return { scale: k, width: Math.round((width * k) / 2) * 2, height: Math.round((height * k) / 2) * 2 };
 }
 
-export async function upscale(file, { scale = 2, sharp = true, gpu = true, signal, onProgress = () => {} } = {}) {
-  const src = await open(file), model = gpu || window.GOJO_FORCE_WASM ? await session('esrgan', gpu) : null; // no GPU: light mode, resample and sharpen
+export async function upscale(file, { scale = 2, sharp = true, footage = 'anime', gpu = true, signal, onProgress = () => {} } = {}) {
+  const src = await open(file), model = !(gpu || window.GOJO_FORCE_WASM) ? null // no GPU: light mode, resample and sharpen
+    : await session(footage === 'real' ? 'real' : 'esrgan', gpu).catch(e => { // a phone app that updated only its screens has no new model files
+      throw footage === 'real' && /Missing/.test(e.message) ? new Error('Install the newest version to get the real-life model.') : e; });
   const w = src.track.displayWidth, h = src.track.displayHeight, size = upscaleSize(w, h, scale);
   if (size.scale <= 1) throw new Error('This video is already at the largest size Gojo can write (4096 wide).');
   const first = await src.track.getFirstTimestamp(), duration = (await src.track.computeDuration()) - first;

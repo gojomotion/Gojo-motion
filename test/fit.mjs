@@ -15,7 +15,6 @@ const side = () => g(() => { const c = document.createElement('canvas'); c.width
 const show = async label => { const out = []; for (const t of [0.5, 1.5]) { await g(t => window.gojo.app.seek(t), t); await wait(600); out.push(await side()); } console.log(label, await g(() => window.gojo.project.layers.map(l => l.fit)), 'left edge pixel at each clip:', out.join(' | ')); await g(() => window.gojo.app.seek(0.5)); };
 await page.click('[data-tool=transform]'); await wait(300);
 await show('as imported (nothing chosen):');
-console.log('buttons lit:', await g(() => document.querySelectorAll('[data-fit].on').length));
-for (const fit of ['contain', 'stretch', 'cover']) { await page.click(`[data-fit=${fit}]`); await wait(300); await show(`first clip set to ${fit}:`); await wait(500); await page.screenshot({ path: `test/out/fit-${fit}.png` }); }
+for (const fit of ['contain', 'stretch', 'cover']) { await page.click('[data-bar=more]'); await page.click(`.menu [data-fit=${fit}]`); await wait(300); await show(`first clip set to ${fit}:`); await wait(500); await page.screenshot({ path: `test/out/fit-${fit}.png` }); }
 console.log('errors:', errors);
 await browser.close();

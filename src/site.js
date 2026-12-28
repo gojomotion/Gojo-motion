@@ -2,7 +2,7 @@
 import { h } from './inspector.js';
 
 /** The version name people see. package.json keeps a numeric version for update checks. */
-export const RELEASE = 'Gojo Motion B2.10 (public beta)';
+export const RELEASE = 'Gojo Motion B2.11 (public beta)';
 export const RELEASES = 'https://github.com/gojomotion/Gojo-motion/releases/latest/download/';
 export const SITE = 'https://gojomotion.github.io/Gojo-motion/';
 
@@ -12,10 +12,8 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
-  'True blue look with square corners and a blue glow',
-  'Light mode under Settings on the home screen',
-  'The app tells you when a new version is out',
-  'Shapes can fit, fill or stretch to the composition',
+  'Upscale quality has a new real-life footage model for sharper camera video',
+  'Fit, Fill and Stretch to composition moved to the ⋯ menu on a clip',
 ];
 
 const LAST = 'gojo-motion-version', SNOOZE = 'gojo-motion-update-later', DAY = 24 * 3600e3;

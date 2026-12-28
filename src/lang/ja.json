@@ -333,5 +333,13 @@
   "Fit to composition": "コンポジションに合わせる",
   "Fill composition area": "コンポジション全体を埋める",
   "Stretch to composition area": "コンポジションに引き伸ばす",
-  "Shapes can fit, fill or stretch to the composition": "図形をコンポジションに合わせる・埋める・引き伸ばすことができます"
+  "Shapes can fit, fill or stretch to the composition": "図形をコンポジションに合わせる・埋める・引き伸ばすことができます",
+  "Footage": "映像の種類",
+  "Anime and drawings": "アニメ・イラスト",
+  "Real life (camera)": "実写（カメラ）",
+  "Install the newest version to get the real-life model.": "実写用モデルを使うには最新版をインストールしてください。",
+  "Redo for real-life footage": "実写向けにやり直す",
+  "Redo for anime footage": "アニメ向けにやり直す",
+  "Upscale quality has a new real-life footage model for sharper camera video": "画質向上に実写向けの新モデルを追加し、カメラ映像がよりくっきりします",
+  "Fit, Fill and Stretch to composition moved to the ⋯ menu on a clip": "コンポジションに合わせる・埋める・引き伸ばすはクリップの⋯メニューに移動しました"
 }

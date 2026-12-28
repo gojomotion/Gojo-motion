@@ -50,7 +50,7 @@ await g(() => { const x = window.gojo, p = x.project; p.width = 1920; p.height =
 if (await page.$('[data-tool=transform]') === null) { await page.click('[data-bar=back]'); await wait(300); }
 await page.click('[data-tool=transform]'); await wait(300);
 const corner = async () => { const p = await g(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const k = c.getContext('2d'); k.drawImage(document.getElementById('view'), 0, 0, 64, 36); const at = (x, y) => [...k.getImageData(x, y, 1, 1).data].slice(0, 3).join(); return [at(2, 18), at(62, 18), at(32, 2)]; }); return p.join(' | '); };
-for (const v of ['contain', 'cover', 'stretch']) { await page.click(`[data-fit=${v}]`); await wait(700); console.log(v, 'left | right | top:', await corner(), 'x =', await g(() => window.gojo.project.layers[0].props.x)); }
+for (const v of ['contain', 'cover', 'stretch']) { await page.click('[data-bar=more]'); await page.click(`.menu [data-fit=${v}]`); await wait(700); console.log(v, 'left | right | top:', await corner(), 'x =', await g(() => window.gojo.project.layers[0].props.x)); }
 const hb = await (await page.$('#handle')).boundingBox();
 await page.mouse.move(hb.x + 17, hb.y + 17); await page.mouse.down(); await page.mouse.move(hb.x + 90, hb.y + 60, { steps: 4 }); await page.mouse.move(hb.x + 22, hb.y + 14, { steps: 4 }); await wait(300);
 console.log('no centre snap (x, y, guide shown):', await g(() => [window.gojo.project.layers[0].props.x, window.gojo.project.layers[0].props.y, !document.getElementById('guideX').hidden]));
