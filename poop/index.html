@@ -36,12 +36,15 @@
   @media (orientation: portrait) { #play.local .side[data-p="1"] { transform: rotate(180deg); order: -1; } }
   @media (orientation: landscape) { #play.on { flex-direction: row; } #play.online .side[data-p="1"] { flex: .7; } }
   #play.over .tap { visibility: hidden; }
+  input.nick { width: 240px; font-size: 20px; letter-spacing: 0; text-transform: none; flex: none; }
+  #banner { font-size: 42px; overflow-wrap: anywhere; padding: 0 10px; }
 </style>
 </head>
 <body>
 <div id="home" class="screen on">
   <h1>POOPING SIMULATOR</h1>
   <p>Tap as fast as you can for 10 seconds.<br>Biggest poop wins.</p>
+  <input class="nick mine" maxlength="12" placeholder="Your nickname" autocomplete="off" autocorrect="off">
   <button id="local">2 players, this screen</button>
   <button id="create">Create online room</button>
   <input id="codein" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" autocorrect="off">
@@ -52,9 +55,17 @@
   <div>Room code</div>
   <div class="code" id="code"></div>
   <button id="share" class="alt">Send invite</button>
+  <input class="nick mine" maxlength="12" placeholder="Your nickname" autocomplete="off" autocorrect="off">
   <p id="status"></p>
   <button id="ready">I'm ready</button>
   <button id="leave" class="alt">Leave</button>
+</div>
+<div id="names" class="screen">
+  <h1>WHO'S POOPING?</h1>
+  <input class="nick" id="n1" maxlength="12" placeholder="Player 1" autocomplete="off" autocorrect="off">
+  <input class="nick" id="n2" maxlength="12" placeholder="Player 2" autocomplete="off" autocorrect="off">
+  <button id="go">Start</button>
+  <button id="back" class="alt">Back</button>
 </div>
 <div id="play">
   <button id="quit" class="alt">✕</button>

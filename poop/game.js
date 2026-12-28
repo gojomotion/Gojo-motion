@@ -7,8 +7,17 @@ const token = sessionStorage.plopToken ||= Math.random().toString(36).slice(2) +
 let mode = null, ws, code = null, you = 0, s = null, retry, timer, later, since = 0;
 const pushed = [0, 0]; // time of each stickman's last push, for the strain shake
 
+// Nicknames: yours is remembered on this device; same-screen mode has one per player.
+const clean = v => [...v.trim()].slice(0, 12).join('');
+const mine = [...document.querySelectorAll('.mine')];
+const stored = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+mine.forEach(i => { i.value = stored('plopName'); i.oninput = () => { store('plopName', i.value); mine.forEach(o => { if (o !== i) o.value = i.value; }); sendName(); }; });
+$('n1').value = stored('plopName'); $('n2').value = stored('plopName2');
+const sendName = () => { if (ws?.readyState === 1) ws.send('name:' + clean(mine[0].value)); };
+const nameOf = p => mode === 'local' ? clean($(p ? 'n2' : 'n1').value) || `Player ${p + 1}` : s.names?.[p] || (p === you ? 'You' : 'Friend');
 const fresh = () => ({ phase: 'count', winner: null, size: [0, 0], ready: [false, false], online: [true, true] });
-function show(id) { for (const x of ['home', 'lobby', 'play']) $(x).classList.toggle('on', x === id); }
+function show(id) { for (const x of ['home', 'lobby', 'names', 'play']) $(x).classList.toggle('on', x === id); }
 // In online play your own stickman is always the first (big) side.
 const seatOf = side => mode === 'online' ? (side ? 1 - you : you) : side;
 
@@ -20,7 +29,8 @@ function update(next) {
   if (s.phase === 'lobby') {
     show('lobby');
     const other = 1 - you;
-    $('status').textContent = !s.online[other] ? 'Send your friend the code.' : s.ready[you] ? 'Waiting for your friend…' : s.ready[other] ? 'Your friend is ready!' : 'Your friend is here!';
+    const friend = s.names?.[other] || 'Your friend';
+    $('status').textContent = !s.online[other] ? 'Send your friend the code.' : s.ready[you] ? `Waiting for ${friend}…` : s.ready[other] ? `${friend} is ready!` : `${friend} is here!`;
     $('ready').disabled = s.ready[you] || !s.online[other];
     return;
   }
@@ -41,7 +51,7 @@ function update(next) {
   if (s.phase === 'out') { clearTimeout(timer); $('banner').textContent = ''; }
   if (s.phase === 'over') {
     clearInterval(timer);
-    $('banner').textContent = s.winner < 0 ? 'TIE!' : mode === 'local' ? `PLAYER ${s.winner + 1} WINS!` : s.winner === you ? 'YOU WIN!' : 'YOU LOSE!';
+    $('banner').textContent = s.winner < 0 ? 'TIE!' : `${nameOf(s.winner)} WINS!`;
   }
   $('after').style.display = s.phase === 'over' ? 'flex' : 'none';
   $('play').classList.toggle('over', s.phase === 'over');
@@ -49,8 +59,7 @@ function update(next) {
   $('again').textContent = mode === 'online' && s.ready[you] ? 'Waiting…' : mode === 'online' && s.ready[1 - you] ? 'Friend wants a rematch!' : 'Rematch';
   sides.forEach((el, side) => {
     const p = seatOf(side);
-    el.querySelector('.name').textContent = mode === 'local' ? `Player ${p + 1}` : p === you ? 'You' : 'Your friend';
-    el.querySelector('.name').textContent += ` · size ${s.size[p]}`;
+    el.querySelector('.name').textContent = `${nameOf(p)} · size ${s.size[p]}`;
   });
 }
 
@@ -82,14 +91,16 @@ sides.forEach((el, side) => {
   el.onpointerup = el.onpointercancel = el.onpointerleave = () => el.classList.remove('down');
 });
 addEventListener('keydown', e => {
-  if (e.repeat || !$('play').classList.contains('on')) return;
+  if (e.repeat || e.target.tagName === 'INPUT' || !$('play').classList.contains('on')) return;
   const k = e.key.toLowerCase();
   if (mode === 'local') { if (k === 'a') push(0); if (k === 'l') push(1); }
   else if (k === ' ' || k === 'a' || k === 'l') { e.preventDefault(); push(0); }
 });
 
 function start(m) { mode = m; s = null; $('play').className = 'on ' + m; $('play').classList.remove('on'); $('banner').textContent = ''; $('after').style.display = 'none'; }
-$('local').onclick = () => { start('local'); (clearTimeout(later), clearInterval(timer), s = null, update(fresh())); };
+$('back').onclick = () => show('home');
+$('local').onclick = () => show('names');
+$('go').onclick = () => { store('plopName', $('n1').value); store('plopName2', $('n2').value); mine.forEach(i => i.value = $('n1').value); document.activeElement?.blur(); start('local'); (clearTimeout(later), clearInterval(timer), s = null, update(fresh())); };
 $('again').onclick = () => { if (mode === 'local') (clearTimeout(later), clearInterval(timer), s = null, update(fresh())); else ws?.send('ready'); };
 $('ready').onclick = () => ws?.send('ready');
 
@@ -101,7 +112,7 @@ function connect() {
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 'error') return leave(m.msg);
-    if (m.t === 'hello') you = m.you;
+    if (m.t === 'hello') { you = m.you; sendName(); }
     else update(m);
   };
   ws.onclose = e => {
