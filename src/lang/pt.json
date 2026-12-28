@@ -310,5 +310,9 @@
   "New slider design, and higher export bitrate": "Novos controles deslizantes e mais qualidade na exportação",
   "Sharper exports: your clip's own resolution, up to 4K": "Exportações mais nítidas: a resolução do seu clipe, até 4K",
   "Max quality now spends far more data per frame": "A qualidade Máx. usa muito mais dados por quadro",
-  "A first video in a new project sets the canvas to its shape": "O primeiro vídeo de um projeto novo ajusta a tela ao formato dele"
+  "A first video in a new project sets the canvas to its shape": "O primeiro vídeo de um projeto novo ajusta a tela ao formato dele",
+  "No more quality setting: exports match your clip automatically": "Sem ajuste de qualidade: a exportação acompanha seu clipe automaticamente",
+  "A picture can be the project background": "Uma imagem pode ser o fundo do projeto",
+  "Picture…": "Imagem…",
+  "Picture": "Imagem"
 }

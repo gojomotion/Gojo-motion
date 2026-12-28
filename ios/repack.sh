@@ -10,7 +10,7 @@ chmod +x "$app/GojoMotion"
 rm -rf "$app/ai" "$app/GojoMotion.html"
 cp dist/GojoMotion.html "$app/"
 cp -R dist/ai "$app/"
-sed -e "/CFBundleShortVersionString/s/VERSION/B2.7/" -e "s/VERSION/$(node -p 'require("./package.json").version')/" ios/Info.plist > "$app/Info.plist"
+sed -e "/CFBundleShortVersionString/s/VERSION/B2.8/" -e "s/VERSION/$(node -p 'require("./package.json").version')/" ios/Info.plist > "$app/Info.plist"
 rm -f dist/GojoMotion.ipa
 out="$PWD/dist/GojoMotion.ipa"
 (cd "$work" && zip -qr "$out" Payload)

@@ -4,7 +4,7 @@ import { Input, BlobSource, ALL_FORMATS, CanvasSink, Output, Mp4OutputFormat, We
   EncodedVideoPacketSource, EncodedPacket, canEncodeAudio, canEncodeVideo, QUALITY_HIGH } from 'mediabunny';
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
 import { project, assets, activeAt, isHidden, projectEnd, valueAt, isKeyed, speedOf } from './model.js';
-import { textSource } from './media.js';
+import { textSource, backdropReady } from './media.js';
 import { shapeSource } from './shapes.js';
 import { createRenderer } from './renderer.js';
 import { createHlgConverter, HLG_COLOR } from './hlg.js';
@@ -16,6 +16,8 @@ const BITRATES = { standard: 0.12, high: 0.25, max: 0.6 }; // bits per pixel at 
 
 /** The short side of the sharpest clip or photo in the project (0 with none), no higher than 4K. */
 export const sourceRes = () => Math.min(2160, Math.max(0, ...project.layers.map(l => (l.type === 'video' || l.type === 'image') && !isHidden(l) ? Math.min(assets.get(l.assetId)?.width ?? 0, assets.get(l.assetId)?.height ?? 0) : 0)));
+/** Bits per second of the richest video clip in the project. */
+const sourceRate = () => Math.max(0, ...project.layers.map(l => { const a = l.type === 'video' && !isHidden(l) && assets.get(l.assetId); return a?.file && a.duration > 0 ? (a.file.size * 8) / a.duration : 0; }));
 export function outputSize(res) {
   // above the canvas size only when a clip really has those pixels (effects are in canvas units, so they look the same)
   const k = res / Math.min(project.width, project.height), s = Math.min(k, Math.max(1, sourceRes() / Math.min(project.width, project.height)));
@@ -73,14 +75,16 @@ async function mixAudio(duration) {
   return ctx.startRendering();
 }
 
-export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr = false, white = 0.9, onProgress = () => {}, signal } = {}) {
+export async function exportVideo({ fps = 60, res = 1080, quality = 'max', hdr = false, white = 0.9, onProgress = () => {}, signal } = {}) {
   if (typeof VideoEncoder === 'undefined') throw new Error('This browser cannot encode video. Update it, or use Chrome or Edge on the PC.');
   const duration = projectEnd();
   if (!duration) throw new Error('Add a clip first.');
   const total = Math.max(1, Math.round(duration * fps));
   const { scale, width, height } = outputSize(res);
-  const bitrate = Math.round(Math.min(160e6, width * height * 60 * BITRATES[quality] * Math.sqrt(fps / 60)));
+  // never below what came in: half as much again as the richest clip, to make up for encoding it a second time
+  const bitrate = Math.round(Math.min(200e6, Math.max(width * height * 60 * BITRATES[quality] * Math.sqrt(fps / 60), 1.5 * sourceRate())));
   const canvas = document.createElement('canvas'), renderer = createRenderer(canvas);
+  await backdropReady(project);
   renderer.render(0, scale, () => null);
   // MP4 cannot hold transparency, so a transparent background goes out as WebM (VP9 with alpha).
   const clear = project.background === 'transparent' && !hdr, cutout = clear && createCutout(width, height);

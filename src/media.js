@@ -49,6 +49,24 @@ export function voiceFor(layer) {
 /** Silence the processed copies of layers that are gone. */
 export function hushVoices(keep) { for (const [id, v] of voices) if (!keep.has(id)) { v.el.pause(); URL.revokeObjectURL(v.el.src); voices.delete(id); } }
 
+// A picture as the project background: it travels inside the project (a data URL), like imported fonts.
+const backdrops = new Map(); // data URL -> Image
+export function backdropImage(doc) {
+  const url = doc.background === 'image' && doc.backgroundImage;
+  if (!url) return null;
+  let img = backdrops.get(url);
+  if (!img) { img = new Image(); img.onload = () => fontsChanged(); img.src = url; backdrops.set(url, img); }
+  return img.complete && img.naturalWidth ? img : null;
+}
+export const backdropReady = async doc => { if (doc.background === 'image' && doc.backgroundImage) { backdropImage(doc); await backdrops.get(doc.backgroundImage).decode().catch(() => {}); } };
+/** A chosen picture, no larger than 4K, ready to store. */
+export async function packImage(file) {
+  const bitmap = await createImageBitmap(file), k = Math.min(1, 3840 / Math.max(bitmap.width, bitmap.height));
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * k), height: Math.round(bitmap.height * k) });
+  c.getContext('2d').drawImage(bitmap, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.95);
+}
+
 export const SYSTEM_FONTS = ['Impact', 'Arial Black', 'Georgia', 'Times New Roman', 'Courier New', 'Trebuchet MS', 'Verdana', 'Comic Sans MS'];
 const faces = new Map(); // imported font name -> 'loading' | 'ready'
 let fontsChanged = () => {};

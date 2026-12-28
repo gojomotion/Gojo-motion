@@ -313,5 +313,9 @@
   "New slider design, and higher export bitrate": "新しいスライダーと、より高画質な書き出し",
   "Sharper exports: your clip's own resolution, up to 4K": "よりくっきりした書き出し：クリップ本来の解像度で最大4K",
   "Max quality now spends far more data per frame": "最高品質は1コマあたりのデータ量を大幅アップ",
-  "A first video in a new project sets the canvas to its shape": "新規プロジェクトの最初の動画に合わせてキャンバスの形を設定"
+  "A first video in a new project sets the canvas to its shape": "新規プロジェクトの最初の動画に合わせてキャンバスの形を設定",
+  "No more quality setting: exports match your clip automatically": "品質設定はなくなりました：書き出しは自動でクリップに合わせます",
+  "A picture can be the project background": "画像をプロジェクトの背景にできます",
+  "Picture…": "画像…",
+  "Picture": "画像"
 }

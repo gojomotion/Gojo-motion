@@ -4,7 +4,7 @@ import { project, assets, state, uid, complete } from './model.js';
 import { importFile } from './media.js';
 
 const MAGIC = 'GOJOPRJ1';
-export const blank = (name = 'New project') => ({ name, width: 1080, height: 1080, bpm: 120, beatOffset: 0, markers: [], fonts: {}, background: '#000000', layers: [] });
+export const blank = (name = 'New project') => ({ name, width: 1080, height: 1080, bpm: 120, beatOffset: 0, markers: [], fonts: {}, background: '#000000', backgroundImage: undefined, layers: [] });
 const usedIds = () => [...new Set(project.layers.map(l => l.assetId).filter(Boolean))];
 const describe = id => { const a = assets.get(id); return { id, name: a.name, type: a.file.type, size: a.file.size }; };
 const snapshot = () => ({ version: 1, project: structuredClone(project), assets: usedIds().map(describe) });

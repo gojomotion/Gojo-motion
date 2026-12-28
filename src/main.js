@@ -9,7 +9,7 @@ import { showHome, homeOpen, refreshHome } from './home.js';
 import { freezeFrame } from './freeze.js';
 import { toggleMarker, nextMarker, previousMarker, detectBeats, audioOf } from './markers.js';
 import { shapeSource } from './shapes.js';
-import { importFile, elementFor, textSource, audioCtx, onFontReady, voiceFor, hushVoices } from './media.js';
+import { importFile, elementFor, textSource, audioCtx, onFontReady, voiceFor, hushVoices, packImage } from './media.js';
 import { createRenderer } from './renderer.js';
 import { exportVideo, imageSource, outputSize, sourceRes } from './export.js';
 import { drawInspector, syncInspector, selected, h } from './inspector.js';
@@ -405,19 +405,24 @@ $('settingsBtn').onclick = () => {
   const size = pick(`${project.width}x${project.height}`, [...new Set([`${project.width}x${project.height}`, '1080x1920', '1920x1080', '1080x1080', '1080x1350'])].map(s => [s, s]));
   const current = project.background ?? '#000000';
   const PRESET_BG = [['#000000', 'Black'], ['transparent', 'Transparent'], ['#00ff00', 'Green'], ['#0000ff', 'Blue'], ['#ff0000', 'Red']];
-  const back = pick(PRESET_BG.some(([v]) => v === current) ? current : 'custom', [...PRESET_BG, ['custom', 'Custom color…']]);
-  const colour = h('input', { type: 'color', value: current === 'transparent' ? '#808080' : current, 'aria-label': 'Custom background color' });
-  const colourRow = field('Custom color', colour), showColour = () => (colourRow.style.display = back.value === 'custom' ? '' : 'none');
+  let image = project.backgroundImage;
+  const chooser = h('input', { type: 'file', accept: 'image/*', 'aria-label': 'Background image', onchange: async e => { const f = e.target.files[0]; if (f) try { image = await packImage(f); } catch { toast('That picture could not be opened.'); } } });
+  const imageRow = field('Picture', chooser);
+  const back = pick(current === 'image' || PRESET_BG.some(([v]) => v === current) ? current : 'custom', [...PRESET_BG, ['custom', 'Custom color…'], ['image', 'Picture…']]);
+  const colour = h('input', { type: 'color', value: /^#/.test(current) ? current : '#808080', 'aria-label': 'Custom background color' });
+  const colourRow = field('Custom color', colour), showColour = () => { colourRow.style.display = back.value === 'custom' ? '' : 'none'; imageRow.style.display = back.value === 'image' ? '' : 'none'; };
   back.onchange = showColour; showColour();
   let taps = [];
   const tap = h('button', { onclick: () => { const n = performance.now(); if (n - (taps.at(-1) ?? 0) > 2000) taps = []; taps.push(n); if (taps.length > 2) bpm.value = (60000 / ((n - taps[0]) / (taps.length - 1))).toFixed(1); } }, 'Tap the beat');
   modal.replaceChildren(h('h2', {}, 'Project'), h('p', {}, RELEASE), field('Language', h('select', { 'aria-label': 'Language', translate: 'no', onchange: async e => { const code = e.target.value; await keep(); setLang(code); } },
-    Object.entries(LANGUAGES).map(([code, [name]]) => h('option', { value: code, selected: code === (storedLang() ?? 'en') && '' }, name)))), field('Canvas size', size), field('Background', back), colourRow, field('Beat speed (BPM)', bpm), field('', tap),
+    Object.entries(LANGUAGES).map(([code, [name]]) => h('option', { value: code, selected: code === (storedLang() ?? 'en') && '' }, name)))), field('Canvas size', size), field('Background', back), colourRow, imageRow, field('Beat speed (BPM)', bpm), field('', tap),
     field('First beat at (s)', off), field('', h('button', { onclick: () => (off.value = state.time.toFixed(2)) }, 'Use playhead')),
     h('p', {}, 'Beat Shake, Zoom Pulse and Beat Flash follow these beats. Red ticks on the timeline mark them.'),
     h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Cancel'), h('button', { class: 'primary', onclick: () => {
       app.snapshot(); project.bpm = Math.min(300, Math.max(30, +bpm.value || 120)); project.beatOffset = +off.value || 0;
-      [project.width, project.height] = size.value.split('x').map(Number); project.background = back.value === 'custom' ? colour.value : back.value; modal.close(); app.refresh();
+      [project.width, project.height] = size.value.split('x').map(Number); project.background = back.value === 'custom' ? colour.value : back.value === 'image' && !image ? current : back.value;
+      if (project.background === 'image') project.backgroundImage = image; else delete project.backgroundImage;
+      modal.close(); app.refresh();
     } }, 'Save')));
   modal.showModal();
 };
@@ -430,7 +435,6 @@ $('exportBtn').onclick = () => {
   // the clip's own resolution comes first and is the default: nothing gets scaled that does not have to be
   const own = sourceRes(), sizes = [...new Set([...(own > 720 ? [own] : []), 1080, 720])].sort((a, b) => b - a);
   const res = pick(String(own > 720 ? own : 1080), sizes.map(v => [String(v), v === own && v !== 1080 && v !== 720 ? `${v}p (your clip)` : `${v}p`]));
-  const quality = pick('max', [['standard', 'Standard'], ['high', 'High'], ['max', 'Max']]);
   const custom = h('input', { type: 'number', min: 0, max: 240, step: 10, value: 150, 'aria-label': 'Custom frame rate' });
   const customRow = field('Frames per second (1-240)', custom), rate = () => (fps.value === 'custom' ? Math.min(240, Math.max(1, Math.round(+custom.value) || 60)) : +fps.value);
   const note = h('p', {}, '');
@@ -440,13 +444,13 @@ $('exportBtn').onclick = () => {
     const { width, height } = outputSize(+res.value);
     const small = Math.min(width, height) < +res.value ? ' (your project is smaller than this, so it keeps its own size)' : '';
     note.textContent = project.background === 'transparent' ? `${width}x${height} WebM with a transparent background${small}. MP4 cannot be transparent; editors open WebM, phone photo apps may not.`
-      : `${width}x${height} MP4${small}. Shakes and blur are rendered fresh for every frame.`;
+      : `${width}x${height} MP4${small}. Quality matches your clip, automatically.`;
     start.disabled = !projectEnd();
   };
   fps.onchange = res.onchange = update;
   custom.onchange = () => { custom.value = rate(); update(); }; // never shows more than the 240 cap
-  start.onclick = () => runExport({ fps: rate(), res: +res.value, quality: quality.value });
-  modal.replaceChildren(h('h2', {}, 'Export'), field('Frame rate', fps), customRow, field('Resolution', res), field('Quality', quality), note,
+  start.onclick = () => runExport({ fps: rate(), res: +res.value });
+  modal.replaceChildren(h('h2', {}, 'Export'), field('Frame rate', fps), customRow, field('Resolution', res), note,
     h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Cancel'), start));
   update(); modal.showModal();
 };

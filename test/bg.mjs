@@ -15,7 +15,7 @@ await g(() => { const x = window.gojo; x.project.layers[0].props.scale = 40; x.p
 const corner = () => g(() => { const c = document.createElement('canvas'); c.width = 36; c.height = 64; const k = c.getContext('2d'); k.drawImage(document.getElementById('view'), 0, 0, 36, 64); return [...k.getImageData(1, 1, 1, 1).data].slice(0, 3).join(); });
 for (const v of ['#00ff00', 'custom', 'transparent']) {
   await page.click('#settingsBtn'); await wait(200);
-  await g(v => { const s = [...document.querySelectorAll('#modal select')][1]; s.value = v; s.onchange(); if (v === 'custom') document.querySelector('#modal input[type=color]').value = '#ff8800'; }, v);
+  await g(v => { const s = [...document.querySelectorAll('#modal select')].find(x => [...x.options].some(o => o.value === 'transparent')); s.value = v; s.onchange(); if (v === 'custom') document.querySelector('#modal input[type=color]').value = '#ff8800'; }, v);
   await press('Save'); await wait(600); console.log(v, '-> corner', await corner());
 }
 await page.screenshot({ path: 'test/out/bg.png' });

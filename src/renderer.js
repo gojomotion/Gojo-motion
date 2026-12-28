@@ -1,5 +1,6 @@
 // WebGL2 compositor. Same code path for preview and export.
-import { project, valueAt, activeAt, BLENDS } from './model.js';
+import { project, valueAt, activeAt, BLENDS, newLayer } from './model.js';
+import { backdropImage } from './media.js';
 import { EFFECTS } from './effects.js';
 import { FILTER_HEADER, FILTER_FOOTER } from './filters.js';
 
@@ -299,12 +300,15 @@ export function createRenderer(canvas) {
 
   /** backdrop overrides the project's background colour (the transparent export uses it). */
   function render(T, scale, source, doc = project, backdrop = doc.background ?? '#000000') {
+    const picture = backdrop === 'image' && backdropImage(doc);
+    if (backdrop === 'image') backdrop = '#000000';
     const w = Math.round((doc.width * scale) / 2) * 2, h = Math.round((doc.height * scale) / 2) * 2;
     resize(w, h);
     gl.viewport(0, 0, W, H);
     let front = 0;
     gl.bindFramebuffer(gl.FRAMEBUFFER, targets[0].fb); clearTo(backdrop);
-    for (const layer of doc.layers) {
+    const under = picture ? [newLayer('image', { fit: 'cover', start: 0, dur: 1e9 })] : [];
+    for (const layer of [...under, ...doc.layers]) {
       if (!activeAt(layer, T) || layer.type === 'audio' || layer.type === 'null') continue;
       const adjust = layer.type === 'adjust';
       let size = [W, H];
@@ -312,7 +316,7 @@ export function createRenderer(canvas) {
       let barred = false;
       if (adjust) gl.bindTexture(gl.TEXTURE_2D, targets[front].tex);
       else {
-        const src = source(layer); if (!src) continue;
+        const src = layer === under[0] ? { image: picture, width: picture.naturalWidth, height: picture.naturalHeight } : source(layer); if (!src) continue;
         gl.bindTexture(gl.TEXTURE_2D, layerTex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src.image);
         size = baseSize(layer, src, W, H, scale);
