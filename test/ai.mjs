@@ -13,7 +13,7 @@ await page.setViewport({ width: 1366, height: 800 });
 await page.goto('file://' + path.resolve('dist/GojoMotion.html')); await wait(800);
 await page.screenshot({ path: 'test/out/ai-home.png' });
 await page.setViewport({ width: 390, height: 844 }); await wait(400); await page.screenshot({ path: 'test/out/ai-home-phone.png' }); await page.setViewport({ width: 1366, height: 800 });
-for (const kind of (process.env.KINDS ?? 'fps,hdr,upscale,interpolate').split(',')) {
+for (const kind of (process.env.KINDS ?? 'hdr,upscale,interpolate').split(',')) {
   if (kind === 'upscale' || kind === 'interpolate') await page.evaluate(light => { window.GOJO_FORCE_WASM = !light; Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true }); }, !!process.env.LIGHT);
   const [chooser] = await Promise.all([page.waitForFileChooser(), page.click(`[data-ai=${kind}]`)]);
   await chooser.accept([path.resolve(clip)]); await wait(400);

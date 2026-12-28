@@ -25,7 +25,6 @@
  "Your projects stay.": "プロジェクトはそのまま残ります。",
  "Download": "ダウンロード",
  "Download later": "後でダウンロード",
- "New home screen tools: Upscale quality, Interpolate frames, HDR method and FPS method": "ホーム画面に新ツール：高画質化、フレーム補間、HDRメソッド、FPSメソッド",
  "Shake controls inside Move & Transform": "「移動と変形」にシェイク操作を追加",
  "Share a layer's look as a code, link or QR": "レイヤーの見た目をコード・リンク・QRで共有",
  "Update popup when a new version is out": "新バージョンが出たらお知らせ",
@@ -234,5 +233,6 @@
  "shape layer": "図形レイヤー",
  "audio layer": "音声レイヤー",
  "null layer": "ヌルレイヤー",
- "adjust layer": "効果レイヤー"
+ "adjust layer": "効果レイヤー",
+ "New home screen tools: Upscale quality, Interpolate frames and HDR method": "ホーム画面に新ツール：高画質化、フレーム補間、HDRメソッド"
 }

@@ -25,7 +25,6 @@
  "Your projects stay.": "Tus proyectos se conservan.",
  "Download": "Descargar",
  "Download later": "Descargar más tarde",
- "New home screen tools: Upscale quality, Interpolate frames, HDR method and FPS method": "Nuevas herramientas en inicio: Mejorar calidad, Interpolar fotogramas, Método HDR y Método FPS",
  "Shake controls inside Move & Transform": "Controles de vibración dentro de Mover y transformar",
  "Share a layer's look as a code, link or QR": "Comparte el estilo de una capa con código, enlace o QR",
  "Update popup when a new version is out": "Aviso cuando sale una versión nueva",
@@ -229,5 +228,6 @@
  "shape layer": "Capa de forma",
  "audio layer": "Capa de audio",
  "null layer": "Capa nula",
- "adjust layer": "Capa de efectos"
+ "adjust layer": "Capa de efectos",
+ "New home screen tools: Upscale quality, Interpolate frames and HDR method": "Nuevas herramientas en inicio: Mejorar calidad, Interpolar fotogramas y Método HDR"
 }

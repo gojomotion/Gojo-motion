@@ -9,7 +9,7 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
-  'New home screen tools: Upscale quality, Interpolate frames, HDR method and FPS method',
+  'New home screen tools: Upscale quality, Interpolate frames and HDR method',
   'Shake controls inside Move & Transform',
   'Share a layer\'s look as a code, link or QR',
   'Update popup when a new version is out',

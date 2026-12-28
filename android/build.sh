@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds dist/GojoMotion-unsigned.apk with the Android SDK's own tools (no Gradle). Run after `node build.mjs`.
-# Signing happens outside this repo, with a key that is never committed. (Release: B1, with the update popups and languages.)
+# Signing happens outside this repo, with a key that is never committed. (Release: B1, popups, languages, no FPS method.)
 set -eu
 tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
 jar="$ANDROID_HOME/platforms/$(ls "$ANDROID_HOME/platforms" | grep -E '^android-[0-9]+$' | sort -V | tail -1)/android.jar"
