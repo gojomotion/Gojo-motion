@@ -1,0 +1,236 @@
+// Timeline: the clips stay put and the playhead travels across them; the view pages along when it reaches the edge.
+// One row per layer (top row = front); drag a clip to move it (up or down to restack), its edges to trim.
+import { project, assets, state, projectEnd, isKeyed, TRANSFORM } from './model.js';
+import { EFFECTS } from './effects.js';
+import { allMarkers, audioOf, drawWave } from './markers.js';
+import { h } from './inspector.js';
+import { layerMenu, popup } from './menu.js';
+import { openGraph } from './inspector.js';
+import { childrenOf } from './layers.js';
+
+const $ = id => document.getElementById(id);
+const PAD = 32; // space left of 0s, so the playhead knob is never cut off
+const span = () => Math.max(projectEnd() + 2, 6, $('scroller').clientWidth / state.zoom);
+/** Every keyframed property of a layer, with the row it belongs to. */
+function tracks(l) {
+  const tool = { move: 'Position', rotate: 'Rotation', size: 'Size', skew: 'Skew' };
+  const list = TRANSFORM.map(d => ({ row: tool[d.tab] ?? d.name.replace(' %', ''), tab: d.tab, p: l.props[d.key] }));
+  l.effects.forEach((fx, i) => { for (const d of EFFECTS[fx.type].params) list.push({ row: EFFECTS[fx.type].name, id: i, p: fx.params[d.key] }); });
+  list.push({ row: 'Volume', p: l.volume });
+  return list.filter(t => isKeyed(t.p));
+}
+const keyTimes = l => [...new Set(tracks(l).flatMap(t => t.p.keys.map(k => k.t)))];
+
+/** Drag one diamond. It carries every key in `group` (one property's key, or all keys at that moment). A tap jumps there. */
+function dragKey(e, l, group, mark, app) {
+  e.preventDefault(); e.stopPropagation();
+  app.pause();
+  const from = { x: e.clientX, t: group[0].key.t };
+  let moved = false;
+  mark.setPointerCapture(e.pointerId);
+  mark.onpointermove = ev => {
+    if (!moved) { if (Math.abs(ev.clientX - from.x) < 4) return; moved = true; app.snapshot(); }
+    let t = snap(Math.min(l.dur, Math.max(0, from.t + (ev.clientX - from.x) / state.zoom)));
+    const head = state.time - l.start; // lock onto the red playhead when close
+    if (head >= 0 && head <= l.dur && Math.abs(t - head) * state.zoom < 8) t = head;
+    // never land on top of another key of the same property
+    if (group.some(g => g.p.keys.some(k => k !== g.key && Math.abs(k.t - t) < 1 / 60))) return;
+    for (const g of group) { g.key.t = t; g.p.keys.sort((a, b) => a.t - b.t); }
+    mark.style.left = `${(mark.dataset.base === 'row' ? l.start + t : t) * state.zoom}px`;
+    app.redraw();
+  };
+  mark.onpointerup = mark.onpointercancel = () => {
+    mark.onpointermove = null;
+    if (!moved) app.seek(l.start + from.t);
+    state.selected = l.id; app.refresh();
+  };
+}
+
+/** One row per tool or effect under the selected layer: diamonds are keyframes, the bars between them are curves. */
+function lanes(l, app) {
+  const rows = new Map();
+  for (const t of tracks(l)) { const id = `${t.row}#${t.id ?? ''}`; if (!rows.has(id)) rows.set(id, { name: t.row, tab: t.tab, id: t.id, list: [] }); rows.get(id).list.push(t); }
+  return [...rows.values()].map(({ name, tab, id, list }) => {
+    const at = time => list.flatMap(({ p }) => p.keys.filter(k => Math.abs(k.t - time) < 1 / 60).map(key => ({ p, key })));
+    const times = [...new Set(list.flatMap(t => t.p.keys.map(k => Math.round(k.t * 120) / 120)))].sort((a, b) => a - b);
+    const x = time => (l.start + time) * state.zoom;
+    const curves = times.slice(1).map((end, i) => h('button', { class: 'curveseg', title: `Curve ${i + 1} to ${i + 2}`, style: `left:${x(times[i])}px;width:${(end - times[i]) * state.zoom}px`,
+      onclick: () => { app.pause(); app.seek(l.start + times[i]); if (id === undefined && !tab) return; openGraph(app, tab); } }, '∿'));
+    const marks = times.map(time => {
+      const mark = h('u', { class: 'key', 'data-base': 'row', title: `${name} at ${time.toFixed(2)}s. Drag to move, hold or right-click to delete.`, style: `left:${x(time)}px` });
+      const remove = e => popup([[`${name} keyframe at ${time.toFixed(2)}s`], ['Delete keyframe', () => {
+        app.snapshot();
+        for (const { p, key } of at(time)) if (p.keys.length > 1) p.keys.splice(p.keys.indexOf(key), 1);
+        app.refresh();
+      }]], e.clientX, e.clientY);
+      mark.onpointerdown = e => {
+        if (e.button !== 0) return;
+        const from = e.clientX, held = setTimeout(() => { mark.onpointermove = null; mark.onpointerup = mark.onpointercancel = null; remove(e); }, 600);
+        dragKey(e, l, at(time), mark, app);
+        const move = mark.onpointermove, up = mark.onpointerup;
+        mark.onpointermove = ev => { if (Math.abs(ev.clientX - from) >= 4) clearTimeout(held); move(ev); };
+        mark.onpointerup = mark.onpointercancel = ev => { clearTimeout(held); up(ev); };
+      };
+      mark.oncontextmenu = e => { e.preventDefault(); remove(e); };
+      return mark;
+    });
+    return h('div', { class: 'lane' }, h('span', {}, name), curves, marks);
+  });
+}
+const snap = t => Math.round(t * 120) / 120;
+
+export function drawTimeline(app) {
+  const z = state.zoom;
+  $('tl').style.width = `${Math.ceil(span() * z) + PAD * 2}px`;
+  $('ruler').style.marginLeft = $('rows').style.marginLeft = `${PAD}px`;
+  const step = z > 150 ? 0.5 : z > 50 ? 1 : 2, ruler = [];
+  for (let t = 0; t <= span(); t += step) ruler.push(h('span', { style: `left:${t * z}px` }, `${t}s`));
+  const len = 60 / project.bpm;
+  if (!allMarkers().length && len * z > 5) for (let t = project.beatOffset; t <= span(); t += len) ruler.push(h('i', { style: `left:${t * z}px` }));
+  const marks = allMarkers();
+  for (const m of marks) ruler.push(h('b', { class: 'mark', style: `left:${m * z}px` }));
+  $('ruler').replaceChildren(...ruler);
+  $('rows').style.backgroundImage = ''; 
+  const lines = marks.map(m => h('div', { class: 'markline', style: `left:${m * z}px` }));
+  $('rows').replaceChildren(...lines, ...[...project.layers].reverse().flatMap(l => {
+    const label = l.type === 'text' ? l.text : l.type === 'adjust' ? 'FX layer' : l.group ? `⊟ ${l.name}` : l.name;
+    const clip = h('div', { class: `clip ${l.type}${l.id === state.selected ? ' sel' : ''}${l.hidden ? ' off' : ''}`, 'data-id': l.id, style: `left:${l.start * z}px;width:${Math.max(24, l.dur * z)}px` },
+      label, h('em', { class: 'l' }), h('em', { class: 'r' }), keyTimes(l).map(t => h('u', { style: `left:${t * z}px`, 'data-t': t })));
+    clip.onpointerdown = e => { if (e.button === 0) drag(e, l, clip, app); };
+    clip.oncontextmenu = e => { e.preventDefault(); state.selected = l.id; app.refresh(); layerMenu(l, app, e.clientX, e.clientY); };
+    if (l.type === 'audio' && audioOf(l)) {
+      const wave = h('canvas', { class: 'wave', width: Math.min(4000, Math.max(1, Math.round(l.dur * z))), height: 30 });
+      drawWave(wave, audioOf(l), l.inPoint, l.dur); clip.prepend(wave);
+    }
+    const row = h('div', { class: 'row' }, clip);
+    return l.id === state.selected ? [row, ...lanes(l, app)] : [row];
+  }));
+  drawPlayhead();
+}
+let shown = null; // the time the view last followed
+/** Places the playhead over the clips. When time moves (playing, stepping), the view pages to keep it in sight. */
+export function drawPlayhead() {
+  const s = $('scroller'), at = PAD + state.time * state.zoom;
+  if (shown !== state.time && s.clientWidth) {
+    if (at > s.scrollLeft + s.clientWidth - 32) s.scrollLeft = at - s.clientWidth * 0.15;
+    else if (at < s.scrollLeft + PAD) s.scrollLeft = at - (state.playing ? PAD : s.clientWidth * 0.5);
+    shown = state.time;
+  }
+  const head = $('playhead'), x = at - s.scrollLeft;
+  head.style.left = `${x}px`; head.hidden = x < -2 || x > s.clientWidth + 2;
+  head.dataset.time = `${String(Math.floor(state.time / 60)).padStart(2, '0')}:${(state.time % 60).toFixed(2).padStart(5, '0')}`;
+}
+
+/** Nearest of the playhead, markers and other clips' edges, if within a few pixels. */
+function magnet(times, others) {
+  let best = null;
+  for (const t of times) for (const o of others) if (Math.abs(o - t) * state.zoom < 8 && (!best || Math.abs(o - t) < Math.abs(best.by))) best = { by: o - t };
+  return best?.by ?? 0;
+}
+
+function drag(e, l, clip, app) {
+  e.preventDefault(); document.activeElement?.blur();
+  const mode = e.target.tagName === 'EM' ? e.target.className : 'move';
+  const from = { x: e.clientX, start: l.start, dur: l.dur, inPoint: l.inPoint };
+  const a = assets.get(l.assetId), timed = a && a.kind !== 'image';
+  state.selected = l.id;
+  if (e.target.tagName === 'U') {
+    const at = Number(e.target.dataset.t);
+    const group = tracks(l).flatMap(({ p }) => p.keys.filter(k => Math.abs(k.t - at) < 1 / 60).map(key => ({ p, key })));
+    return dragKey(e, l, group, e.target, app);
+  }
+  let moved = false;
+  // holding still opens the layer menu
+  const hold = mode === 'move' && setTimeout(() => { clip.onpointermove = null; clip.onpointerup = clip.onpointercancel = null; app.refresh(); layerMenu(l, app, e.clientX, e.clientY); }, 550);
+  const info = $('triminfo');
+  const readout = () => {
+    const time = v => v.toFixed(2);
+    info.textContent = `Start ${time(l.start)}   End ${time(l.start + l.dur)}   Duration ${time(l.dur)}\nIn ${time(l.inPoint)}   Out ${time(l.inPoint + l.dur)}   Change ${l.dur >= from.dur ? '+' : ''}${time(mode === 'move' ? l.start - from.start : l.dur - from.dur)}`;
+    info.hidden = false;
+  };
+  const members = l.group ? childrenOf(l).map(c => ({ c, start: c.start })) : [];
+  const others = [0, state.time, ...allMarkers(), ...project.layers.filter(o => o !== l).flatMap(o => [o.start, o.start + o.dur])];
+  const y = e.clientY;
+  clip.setPointerCapture(e.pointerId);
+  // Holding a clip near either side scrolls the timeline along with it.
+  const scroller = $('scroller'), scrolled = scroller.scrollLeft;
+  let last = null, frame = 0;
+  const follow = () => {
+    frame = 0;
+    const box = scroller.getBoundingClientRect(), push = last.clientX > box.right - 40 ? 8 : last.clientX < box.left + 40 ? -8 : 0;
+    if (!push) return;
+    const was = scroller.scrollLeft;
+    if (push > 0) $('tl').style.width = `${Math.max($('tl').offsetWidth, was + scroller.clientWidth + 200)}px`; // room to keep going
+    scroller.scrollLeft = was + push;
+    if (scroller.scrollLeft !== was) { apply(last); frame = requestAnimationFrame(follow); }
+  };
+  const apply = ev => {
+    const px = ev.clientX - from.x + scroller.scrollLeft - scrolled, py = ev.clientY - y;
+    if (!moved) { if (Math.hypot(px, py) < 4) return; moved = true; clearTimeout(hold); app.snapshot(); clip.classList.add('dragging'); }
+    let d = px / state.zoom;
+    if (mode === 'move') {
+      const start = from.start + d;
+      l.start = snap(Math.max(0, start + magnet([start, start + l.dur], others)));
+      clip.style.transform = Math.abs(py) > 16 ? `translateY(${py}px)` : '';
+      for (const m of members) { m.c.start = Math.max(0, m.start + l.start - from.start); const el = $('rows').querySelector(`[data-id="${m.c.id}"]`); if (el) el.style.left = `${m.c.start * state.zoom}px`; }
+    } else if (mode === 'r') l.dur = snap(Math.min(timed ? a.duration - l.inPoint : 600, Math.max(0.1, from.dur + d + magnet([l.start + from.dur + d], others))));
+    else {
+      d += magnet([from.start + d], others);
+      d = Math.max(-from.start, timed ? -from.inPoint : -from.start, Math.min(from.dur - 0.1, d));
+      l.start = from.start + d; l.dur = from.dur - d; if (timed) l.inPoint = from.inPoint + d;
+    }
+    clip.style.left = `${l.start * state.zoom}px`; clip.style.width = `${Math.max(24, l.dur * state.zoom)}px`;
+    app.redraw(); readout();
+  };
+  clip.onpointermove = ev => { last = ev; apply(ev); if (moved && !frame) frame = requestAnimationFrame(follow); };
+  clip.onpointerup = clip.onpointercancel = ev => {
+    cancelAnimationFrame(frame); clearTimeout(hold); clip.onpointermove = null; info.hidden = true;
+    // dropped on another layer's row: take its place in the stack
+    if (moved && mode === 'move' && Math.abs(ev.clientY - y) > 16) {
+      const rows = [...$('rows').querySelectorAll('.row')], over = rows.findIndex(r => { const box = r.getBoundingClientRect(); return ev.clientY >= box.top && ev.clientY < box.bottom; });
+      const to = over >= 0 ? project.layers.length - 1 - over : ev.clientY < y ? project.layers.length - 1 : 0;
+      project.layers.splice(project.layers.indexOf(l), 1); project.layers.splice(to, 0, l);
+    }
+    app.refresh();
+  };
+}
+
+export function bindScrub(app) {
+  const scroller = $('scroller'), head = $('playhead');
+  const timeAt = x => Math.min(span(), Math.max(0, (x - scroller.getBoundingClientRect().left + scroller.scrollLeft - PAD) / state.zoom));
+  /** Drag the playhead (from its knob or the ruler); near an edge the view follows. */
+  const scrub = (el, jumpNow, tap) => e => {
+    document.activeElement?.blur(); app.pause(); e.preventDefault();
+    const from = { x: e.clientX, grab: jumpNow ? 0 : state.time - timeAt(e.clientX) };
+    let moved = false;
+    if (jumpNow) app.seek(timeAt(e.clientX));
+    el.setPointerCapture(e.pointerId);
+    el.onpointermove = ev => {
+      if (Math.abs(ev.clientX - from.x) > 3) moved = true;
+      if (!moved) return;
+      const box = scroller.getBoundingClientRect();
+      if (ev.clientX > box.right - 28) scroller.scrollLeft += 14; else if (ev.clientX < box.left + 28) scroller.scrollLeft -= 14;
+      app.seek(Math.max(0, timeAt(ev.clientX) + from.grab));
+    };
+    el.onpointerup = el.onpointercancel = ev => { el.onpointermove = null; if (!moved && ev.type === 'pointerup') tap?.(); };
+  };
+  $('ruler').onpointerdown = scrub($('ruler'), true);
+  head.querySelector('b').onpointerdown = scrub(head.querySelector('b'), false, () => app.toggleMarker()); // tapping the knob drops a marker
+  // Empty track space: a tap jumps there and deselects, a drag pans the view (fingers pan it natively).
+  $('tl').onpointerdown = e => {
+    if (e.button !== 0 || e.target.closest('.clip, .key, .lane, #ruler')) return;
+    document.activeElement?.blur();
+    const from = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft }, mouse = e.pointerType === 'mouse';
+    const move = ev => { if (mouse) scroller.scrollLeft = from.left - (ev.clientX - from.x); };
+    const done = ev => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', done); removeEventListener('pointercancel', done);
+      if (ev.type === 'pointerup' && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 4) {
+        app.pause(); app.seek(timeAt(ev.clientX));
+        if (state.selected) { state.selected = null; app.refresh(); }
+      }
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', done); addEventListener('pointercancel', done);
+  };
+  scroller.onscroll = drawPlayhead;
+  new ResizeObserver(() => { drawTimeline(app); app.redraw(); }).observe(scroller);
+}

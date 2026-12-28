@@ -1,0 +1,26 @@
+// Screenshots of every main screen, for reviewing the UI by eye.
+import puppeteer from 'puppeteer-core';
+import path from 'node:path';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], protocolTimeout: 120000 });
+const [w, h, tag] = process.argv[2] === 'phone' ? [390, 844, 'ph'] : [1366, 768, 'pc'];
+const page = await browser.newPage(); await page.setViewport({ width: w, height: h, isMobile: tag === 'ph', hasTouch: tag === 'ph' });
+const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
+const wait = ms => new Promise(r => setTimeout(r, ms)), g = (f, a) => page.evaluate(f, a);
+const press = t => g(t => [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(t)).click(), t);
+const shot = async n => { await wait(900); await page.screenshot({ path: `test/out/tour-${tag}-${n}.png` }); };
+const tool = async id => { await g(id => { if (!document.querySelector(`[data-tool=${id}]`)) document.querySelector('.sectionbar button')?.click(); document.querySelector(`[data-tool=${id}]`)?.click(); }, id); await wait(300); };
+await page.goto('file://' + path.resolve('dist/GojoMotion.html')); await wait(1200);
+await shot('01-firstlaunch'); await press('Got it'); await shot('02-home');
+await press('+ New project'); await shot('03-new');
+await (await page.$('#import')).uploadFile('test/clip.mp4'); await page.waitForFunction(() => window.gojo.project.layers.length === 1); await wait(1200); await shot('04-clip');
+await tool('transform'); await shot('05-transform'); await tool('effects'); await shot('06-effects');
+await press('+ Add effect'); await wait(2500); await shot('07-library');
+await page.$eval('#library input[type=search]', i => { i.value = 'shadow'; i.oninput({ target: i }); }); await wait(2500); await shot('08-search');
+await g(() => [...document.querySelectorAll('#library .card')].find(c => c.querySelector('span').textContent === 'Drop Shadow').click()); await wait(500);
+await g(() => { const l = window.gojo.project.layers[0]; l.props.scale = 60; window.gojo.app.refresh(); }); await shot('09-dropshadow');
+await press('+ Add'); await shot('10-addmenu'); await press('Text'); await wait(500); await shot('11-text');
+await page.keyboard.press('Escape'); await g(() => { document.querySelector('.sectionbar button')?.click(); window.gojo.state.selected = null; window.gojo.app.refresh(); }); await shot('12-nothing');
+await press('☰ Layers'); await shot('13-layers'); await page.keyboard.press('Escape');
+await press('Export'); await shot('14-export'); await press('Cancel').catch(() => {}); await g(() => document.getElementById('modal').close()); 
+console.log('errors:', errors, await g(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth })));
+await browser.close();

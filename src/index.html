@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Gojo Motion</title>
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-title" content="Gojo Motion">
+<!--PWA-->
+<style>/*CSS*/</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="homeBtn" title="Back to your projects">‹ Projects</button>
+    <div class="brand">GOJO<b>MOTION</b></div>
+    <button id="fileBtn">File</button>
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="settingsBtn">Project</button>
+    <button id="exportBtn" class="primary">Export</button>
+  </header>
+  <main id="stage">
+    <canvas id="view"></canvas>
+    <div id="handle" title="Drag to move the selected layer" hidden></div>
+    <div id="pivot" title="Pivot" hidden></div>
+    <i id="guideX" class="guide" hidden></i><i id="guideY" class="guide" hidden></i>
+    <label id="empty" class="drop">Import a video<small>or drop one here</small><input type="file" accept="video/*,image/*,audio/*" multiple hidden></label>
+  </main>
+  <section id="transport">
+    <div class="playrow">
+      <button id="toStart" title="Go to start (Home)" aria-label="Go to start">⏮</button>
+      <button id="prevMark" title="Previous marker (,)" aria-label="Previous marker">⇤</button>
+      <button id="prevFrame" title="Back one frame (Left arrow)" aria-label="Back one frame">◀︎</button>
+      <button id="play" aria-label="Play">▶</button>
+      <button id="nextFrame" title="Forward one frame (Right arrow)" aria-label="Forward one frame">▶︎❘</button>
+      <button id="nextMark" title="Next marker (.)" aria-label="Next marker">⇥</button>
+      <button id="toEnd" title="Go to end (End)" aria-label="Go to end">⏭</button>
+      <span id="clock">0.00 / 0.00</span>
+    </div>
+    <div class="toolrow">
+      <button id="addMenu" class="primary" title="Add media, text, a shape or an effects layer">+ Add</button>
+      <button id="split" title="Cut the clip at the playhead (S)">✂ Split</button>
+      <button id="mark" title="Add or remove a marker at the playhead (M)">⚑ Marker</button>
+      <button id="keyAll" title="Keyframe position, scale, rotation and opacity here (K)">◆ Keyframe</button>
+      <button id="extract" title="Put a video's sound on its own audio track">♪ Extract audio</button>
+      <button id="layersBtn" title="All layers: select several, group them">☰ Layers</button>
+      <button id="moreMenu" title="More clip actions" aria-label="More">⋯ More</button>
+      <input id="zoom" type="range" min="20" max="300" value="60" aria-label="Timeline zoom">
+      <div hidden>
+        <label class="btn">+ Media<input id="import" type="file" accept="video/*,image/*,audio/*" multiple hidden></label>
+        <button id="beats">Find beats</button><button id="addText">+ Text</button><button id="addShape">+ Shape</button>
+        <button id="addAdjust">+ FX layer</button><button id="addNull">+ Null</button><button id="freeze">Freeze</button><button id="dup">Copy</button><button id="del">Delete</button>
+      </div>
+    </div>
+  </section>
+  <section id="timeline"><div id="scroller"><div id="tl"><div id="ruler"></div><div id="rows"></div></div></div><div id="triminfo" hidden></div><div id="playhead" title="Drag to move through the video"><b></b></div></section>
+  <aside id="inspector"></aside>
+</div>
+<div id="home" hidden></div>
+<dialog id="library"></dialog>
+<dialog id="modal"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>/*JS*/</script>
+</body>
+</html>

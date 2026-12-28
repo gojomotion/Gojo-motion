@@ -1,0 +1,33 @@
+name: iPhone IPA
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    paths: ['ios/**', '.github/workflows/ipa.yml']
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node build.mjs
+      - run: sh ios/build.sh 2>&1 | tee build.log
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with: { name: GojoMotion-ipa, path: dist/GojoMotion.ipa }
+      - name: Publish to the builds branch
+        if: always()
+        shell: bash
+        run: |
+          mkdir out && cp build.log out/ 2>/dev/null || true
+          cp dist/GojoMotion.ipa out/ 2>/dev/null || true
+          echo "$GITHUB_SHA run $GITHUB_RUN_ID ${{ job.status }}" > out/status.txt
+          cd out && git init -q -b builds
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -qm "Build $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" builds

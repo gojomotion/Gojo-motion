@@ -1,0 +1,395 @@
+import { project, assets, state, newLayer, uid, projectEnd, activeAt, valueAt, setValue, toggleKey, keyIndex, isKeyed, TRANSFORM } from './model.js';
+import { packProject, openProject, autosave, useThumbnail, isSaved } from './store.js';
+import { showHome, homeOpen } from './home.js';
+import { freezeFrame } from './freeze.js';
+import { toggleMarker, nextMarker, previousMarker, detectBeats, audioOf } from './markers.js';
+import { shapeSource } from './shapes.js';
+import { importFile, elementFor, textSource, sizeFrom, audioCtx, onFontReady } from './media.js';
+import { createRenderer } from './renderer.js';
+import { exportVideo, imageSource, outputSize, hdrCodec } from './export.js';
+import { drawInspector, syncInspector, selected, h } from './inspector.js';
+import { editingPivot } from './transform.js';
+import { popup, layerMenu, copyEffects, pasteEffects, hasEffects } from './menu.js';
+import { snapCentre, hideGuides } from './guides.js';
+import { showControls, firstLaunch } from './help.js';
+import { parentSpace, toWorld, removeLayers } from './layers.js';
+import { drawTimeline, drawPlayhead, bindScrub } from './timeline.js';
+
+const $ = id => document.getElementById(id);
+const renderer = createRenderer($('view'));
+let PREVIEW = 720; // short side of the live preview; lowered while playback cannot keep up
+let slow = 0, before = 0;
+
+// ---- preview ----
+let dirty = true, clockStart = 0;
+function source(l) {
+  if (l.type === 'text') return textSource(l);
+  if (l.type === 'shape') return shapeSource(l);
+  if (l.type === 'image') return imageSource(l);
+  const el = elementFor(l, () => (dirty = true));
+  return el.readyState >= 2 ? { image: el, width: el.videoWidth, height: el.videoHeight } : null;
+}
+function syncMedia() {
+  for (const l of project.layers) {
+    if (l.type !== 'video' && l.type !== 'audio') continue;
+    const el = elementFor(l, () => (dirty = true)), on = activeAt(l, state.time), want = l.inPoint + Math.max(0, state.time - l.start);
+    const volume = Math.min(1, Math.max(0, valueAt(l.volume, Math.max(0, state.time - l.start))));
+    el.volume = volume;
+    el.muted = l.hidden || volume === 0;
+    if (state.playing && on) {
+      if (el.paused) { el.currentTime = want; el.play().catch(() => {}); } else if (Math.abs(el.currentTime - want) > 0.15) el.currentTime = want;
+    } else {
+      if (!el.paused) el.pause();
+      if (on && Math.abs(el.currentTime - want) > 0.02 && !el.seeking) el.currentTime = want;
+    }
+  }
+}
+function tick(now) {
+  if (state.playing) {
+    slow = now - before > 28 ? slow + 1 : Math.max(0, slow - 1);
+    if (slow > 12 && PREVIEW > 360) { PREVIEW -= 180; slow = 0; }
+  }
+  before = now;
+  if (state.playing) {
+    state.time = (now - clockStart) / 1000;
+    if (state.time >= projectEnd()) { state.time = 0; clockStart = now; }
+    dirty = true;
+  }
+  if (dirty && !exporting) {
+    dirty = false;
+    syncMedia();
+    renderer.render(state.time, Math.min(1, PREVIEW / Math.min(project.width, project.height)), source);
+    drawPlayhead();
+    placeHandle();
+    $('clock').textContent = `${state.time.toFixed(2)} / ${projectEnd().toFixed(2)}`;
+    syncInspector();
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---- editing ----
+const history = [], future = []; // undo and redo, as saved copies of the project
+const app = {
+  redraw: () => (dirty = true),
+  refresh() { drawTimeline(app); drawInspector($('inspector'), app); $('empty').hidden = project.layers.length > 0; $('undo').disabled = !history.length; $('redo').disabled = !future.length; const l = selected(); $('keyAll').hidden = !l; $('extract').hidden = !(l?.type === 'video' && assets.get(l.assetId)?.audioBuffer); dirty = true; },
+  snapshot() { history.push(JSON.stringify(project)); if (history.length > 60) history.shift(); future.length = 0; $('undo').disabled = false; $('redo').disabled = true; },
+  undo() { const s = history.pop(); if (s) { future.push(JSON.stringify(project)); Object.assign(project, JSON.parse(s)); app.refresh(); } },
+  redo() { const s = future.pop(); if (s) { history.push(JSON.stringify(project)); Object.assign(project, JSON.parse(s)); app.refresh(); } },
+  seek(t) { state.time = Math.min(t, projectEnd()); clockStart = performance.now() - state.time * 1000; dirty = true; },
+  play() {
+    if (!projectEnd()) return;
+    audioCtx().resume();
+    if (state.time >= projectEnd() - 0.02) state.time = 0;
+    state.playing = true; clockStart = performance.now() - state.time * 1000; $('play').textContent = '⏸';
+    syncMedia(); // inside the tap, so phones allow sound
+  },
+  pause() { if (state.playing) { PREVIEW = 720; slow = 0; } state.playing = false; $('play').textContent = '▶'; dirty = true; },
+  toast: text => toast(text),
+  move(l, d) { const i = project.layers.indexOf(l), j = i + d; if (j < 0 || j >= project.layers.length) return; app.snapshot(); project.layers.splice(i, 1); project.layers.splice(j, 0, l); app.refresh(); },
+};
+function addLayer(layer) { app.snapshot(); project.layers.push(layer); state.selected = layer.id; app.refresh(); }
+
+async function addFiles(files) {
+  for (const file of files) {
+    if (/\.gojo$/i.test(file.name)) { await openFile(file); continue; }
+    try {
+      const a = await importFile(file);
+      const firstVisual = a.kind !== 'audio' && !project.layers.some(l => l.type === 'video' || l.type === 'image');
+      if (firstVisual) sizeFrom(a);
+      const end = Math.max(0, ...project.layers.filter(l => l.type === 'video').map(l => l.start + l.dur));
+      const layer = newLayer(a.kind, { assetId: a.id, name: a.name, dur: a.kind === 'image' ? Math.max(3, projectEnd()) : a.duration, start: a.kind === 'video' ? end : 0 });
+      if (a.kind === 'audio' && a.audioBuffer) layer.beats = detectBeats(a.audioBuffer); // music gets its beats marked right away
+      addLayer(layer);
+    } catch (e) { alert(`Could not import ${file.name}: ${e.message}`); }
+  }
+}
+
+document.querySelectorAll('input[type=file]').forEach(i => (i.onchange = () => { addFiles([...i.files]); i.value = ''; }));
+for (const ev of ['dragover', 'drop']) window.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop') addFiles([...e.dataTransfer.files]); });
+$('play').onclick = () => (state.playing ? app.pause() : app.play());
+// With a clip selected these go to its start / last frame; pressed again (or with nothing selected), the project's.
+$('toStart').onclick = () => { const l = selected(); jump(l && state.time > l.start + 0.01 ? l.start : 0); };
+$('toEnd').onclick = () => { const l = selected(), end = l && l.start + l.dur - 1 / 60; jump(l && state.time < end - 0.01 ? end : lastFrame()); };
+$('prevMark').onclick = () => jump(previousMarker(state.time));
+$('nextMark').onclick = () => jump(nextMarker(state.time, lastFrame()));
+$('prevFrame').onclick = () => jump(Math.max(0, (Math.round(state.time * 60) - 1) / 60));
+$('nextFrame').onclick = () => jump((Math.round(state.time * 60) + 1) / 60);
+const lastFrame = () => Math.max(0, projectEnd() - 1 / 60); // the very end itself is past the last picture
+function jump(t) { app.pause(); app.seek(t); }
+app.toggleMarker = () => { app.snapshot(); const added = toggleMarker(state.time); app.refresh(); toast(added ? 'Marker added.' : 'Marker removed.'); };
+$('mark').onclick = () => app.toggleMarker();
+function findBeats(layer) {
+  const buffer = audioOf(layer);
+  if (!buffer) return toast('Select a clip that has sound.');
+  app.snapshot(); layer.beats = detectBeats(buffer); app.refresh();
+  toast(layer.beats.length ? `Marked ${layer.beats.length} beats.` : 'No clear beats found. Add markers by hand with ⚑.');
+}
+app.findBeats = findBeats;
+app.extractAudio = l => {
+  const volume = l.volume;
+  app.snapshot(); l.volume = 0;
+  const audio = newLayer('audio', { assetId: l.assetId, name: `Audio from ${l.name}`, start: l.start, dur: l.dur, inPoint: l.inPoint, volume: structuredClone(volume) });
+  project.layers.splice(project.layers.indexOf(l), 0, audio); state.selected = audio.id; app.refresh();
+};
+$('extract').onclick = () => {
+  const sounding = l => l?.type === 'video' && audioOf(l) && l.volume !== 0;
+  const l = sounding(selected()) ? selected() : project.layers.find(sounding);
+  if (!l) return toast(project.layers.some(x => x.type === 'video') ? 'That video has no sound to extract.' : 'Import a video first.');
+  app.pause(); app.extractAudio(l); toast('Sound is now on its own track. The video is muted.');
+};
+app.importFont = (l, file) => {
+  if (file.size > 5e6) return toast('That font file is over 5 MB.');
+  const name = file.name.replace(/\.[^.]+$/, '').replace(/[^\w -]/g, ' ').trim() || 'My font', reader = new FileReader();
+  reader.onload = async () => {
+    try { await new FontFace(name, `url(${reader.result})`).load(); } catch { return toast('That file is not a font this app can read.'); }
+    app.snapshot(); project.fonts = { ...project.fonts, [name]: reader.result }; l.font = name; app.refresh(); toast(`Font added: ${name}`);
+  };
+  reader.readAsDataURL(file);
+};
+onFontReady(() => (dirty = true));
+app.hasEffects = hasEffects; app.copyEffects = l => copyEffects(app, l); app.pasteEffects = l => pasteEffects(app, l);
+const press = id => () => $(id).click();
+const under$ = b => { const r = b.getBoundingClientRect(); return [r.left, r.bottom + 4]; };
+$('addMenu').onclick = () => popup([['Video, photo or music', press('import')], ['Text', press('addText')], ['Shape', press('addShape')], ['Effects layer', press('addAdjust')], ['Null object', press('addNull')]], ...under$($('addMenu')));
+$('moreMenu').onclick = () => {
+  const l = selected();
+  popup([['Find beats', press('beats')], ['Freeze frame', press('freeze')], l && ['Delete clip', press('del')],
+    l && ['Layer menu…', () => layerMenu(l, app, ...under$($('moreMenu')))]], ...under$($('moreMenu')));
+};
+$('beats').onclick = () => findBeats(audioOf(selected()) ? selected() : project.layers.find(l => l.type === 'audio') ?? selected());
+$('undo').onclick = () => app.undo();
+$('redo').onclick = () => app.redo();
+$('zoom').oninput = e => { state.zoom = +e.target.value; drawTimeline(app); drawPlayhead(); };
+$('addText').onclick = () => addLayer(newLayer('text', { name: 'Text', text: 'GOJO', color: '#ffffff', size: Math.round(Math.min(160, project.width * 0.22)), start: state.time, dur: Math.max(2, projectEnd() - state.time) }));
+$('addShape').onclick = () => addLayer(newLayer('shape', { name: 'Shape', shape: 'circle', color: '#8b5cf6', w: 500, h: 500, outline: 0, start: state.time, dur: Math.max(2, projectEnd() - state.time) }));
+$('addNull').onclick = () => addLayer(newLayer('null', { name: 'Null object', start: state.time, dur: Math.max(2, projectEnd() - state.time) }));
+$('layersBtn').onclick = () => { state.selected = null; app.refresh(); $('inspector').scrollTop = 0; };
+$('addAdjust').onclick = () => addLayer(newLayer('adjust', { name: 'FX layer', start: state.time, dur: Math.max(1, projectEnd() - state.time || 3) }));
+$('del').onclick = () => { const l = selected(); if (!l) return; app.pause(); app.snapshot(); removeLayers([l]); state.selected = null; app.refresh(); };
+$('dup').onclick = () => { const l = selected(); if (l) addLayer({ ...structuredClone(l), id: uid() }); };
+const under = l => l && state.time - l.start > 0.01 && l.start + l.dur - state.time > 0.01;
+// keyframe times are relative to the clip's start, so they move when the start does
+const shiftKeys = (l, by) => [l.volume, ...Object.values(l.props), ...l.effects.flatMap(f => Object.values(f.params))].filter(isKeyed).forEach(p => p.keys.forEach(k => (k.t -= by)));
+/** side 'start' removes what is before the playhead, 'end' what is after it. */
+app.trim = side => {
+  const l = selected();
+  if (!under(l)) return toast('Put the playhead inside the selected clip first.');
+  const at = state.time - l.start;
+  app.pause(); app.snapshot();
+  if (side === 'end') l.dur = at;
+  else { shiftKeys(l, at); l.start = state.time; l.inPoint += at; l.dur -= at; }
+  app.refresh();
+};
+$('split').onclick = () => {
+  // the selected clip if the playhead is on it, otherwise the front-most clip there
+  const l = under(selected()) ? selected() : [...project.layers].reverse().find(under);
+  if (!l) return toast('Put the playhead over a clip, then tap Cut.');
+  const at = state.time - l.start;
+  app.pause(); app.snapshot();
+  const b = { ...structuredClone(l), id: uid(), start: state.time, dur: l.dur - at, inPoint: l.inPoint + at };
+  shiftKeys(b, at);
+  l.dur = at;
+  project.layers.splice(project.layers.indexOf(l) + 1, 0, b); state.selected = b.id; app.refresh();
+};
+window.addEventListener('keydown', e => {
+  if (e.target.matches('input:not([type=range]),textarea,select') || $('modal').open || $('library').open || homeOpen()) return;
+  if (e.code === 'Space') { e.preventDefault(); document.activeElement?.blur(); $('play').click(); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') $('del').click();
+  else if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveProject(); }
+  else if (e.key === 's' || (e.key === 'c' && !e.ctrlKey && !e.metaKey)) $('split').click();
+  else if (e.key === 'k') $('keyAll').click();
+  else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Z')) app.redo();
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'z') app.undo();
+  else if (e.key === 'ArrowLeft') $('prevFrame').click();
+  else if (e.key === 'ArrowRight') $('nextFrame').click();
+  else if (e.key === 'Home') $('toStart').click();
+  else if (e.key === 'End') $('toEnd').click();
+  else if (e.key === ',') $('prevMark').click();
+  else if (e.key === '.') $('nextMark').click();
+  else if (e.key === 'm') $('mark').click();
+});
+window.addEventListener('beforeunload', e => { if (!isSaved()) e.preventDefault(); });
+
+// Drag on the preview, or its centre handle, to position the selected layer. Keyframed positions get a key at the playhead.
+const movable = () => { const l = selected(); return l && l.type !== 'audio' && l.type !== 'adjust' && !l.hidden ? l : null; };
+function placeHandle() {
+  const l = movable(), handle = $('handle');
+  handle.hidden = !l || state.playing || !activeAt(l, state.time);
+  $('pivot').hidden = handle.hidden || !editingPivot();
+  if (handle.hidden) return;
+  const c = $('view'), r = c.getBoundingClientRect(), s = $('stage').getBoundingClientRect(), t = state.time - l.start;
+  const [wx, wy] = toWorld(parentSpace(l, state.time), valueAt(l.props.x, t), valueAt(l.props.y, t));
+  handle.style.left = `${r.left - s.left + r.width * (0.5 + wx / project.width)}px`;
+  handle.style.top = `${r.top - s.top + r.height * (0.5 + wy / project.height)}px`;
+  $('pivot').style.left = `${parseFloat(handle.style.left) + (r.width * valueAt(l.props.pivotX, t)) / project.width}px`;
+  $('pivot').style.top = `${parseFloat(handle.style.top) + (r.height * valueAt(l.props.pivotY, t)) / project.height}px`;
+}
+function startMove(e) {
+  const l = movable(); if (!l || !activeAt(l, state.time)) return;
+  e.preventDefault();
+  const el = e.currentTarget, t = state.time - l.start, k = project.width / $('view').getBoundingClientRect().width;
+  const from = { x: e.clientX, y: e.clientY, px: valueAt(l.props.x, t), py: valueAt(l.props.y, t) };
+  let moved = false;
+  el.setPointerCapture(e.pointerId);
+  el.onpointermove = ev => {
+    if (!moved) { if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 3) return; moved = true; app.snapshot(); }
+    const space = parentSpace(l, state.time), dx = (ev.clientX - from.x) * k / (space.scale || 1), dy = (ev.clientY - from.y) * k / (space.scale || 1), cos = Math.cos(space.rot), sin = Math.sin(space.rot);
+    let x = Math.round(from.px + cos * dx + sin * dy), y = Math.round(from.py - sin * dx + cos * dy);
+    if (!l.parent) [x, y] = snapCentre(x, y, k);
+    setValue(l.props, 'x', t, x); setValue(l.props, 'y', t, y); dirty = true;
+  };
+  el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; hideGuides(); if (moved) app.refresh(); };
+}
+$('view').onpointerdown = startMove;
+$('handle').onpointerdown = startMove;
+window.addEventListener('resize', () => (dirty = true));
+
+$('keyAll').onclick = () => {
+  const l = selected();
+  if (!l || l.type === 'audio') return toast('Tap a clip first.');
+  const t = state.time - l.start;
+  if (t < -0.001 || t > l.dur + 0.001) return toast('Move the playhead over the selected clip first.');
+  app.pause(); app.snapshot();
+  const core = TRANSFORM.filter(d => ['x', 'y', 'scale', 'rotation', 'opacity'].includes(d.key));
+  const all = core.every(d => keyIndex(l.props[d.key], t) >= 0), first = !core.some(d => isKeyed(l.props[d.key]));
+  for (const d of core) if (all || keyIndex(l.props[d.key], t) < 0) toggleKey(l.props, d.key, t);
+  app.refresh();
+  toast(all ? 'Keyframe removed.' : first ? 'Keyframe added. Move the playhead, then drag the picture or change a value.' : 'Keyframe added.');
+};
+$('freeze').onclick = async () => {
+  app.pause();
+  const l = selected();
+  if (l?.type !== 'video' || !activeAt(l, state.time)) return toast('Select a video clip and put the playhead on it first.');
+  try { await freezeFrame(l, app); } catch (e) { toast(`Could not freeze: ${e.message}`); }
+};
+
+let toastTimer;
+function toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 4000); }
+
+// ---- project files ----
+let fileHandle = null;
+const PROJECT_TYPES = [{ description: 'Gojo Motion project', accept: { 'application/octet-stream': ['.gojo'] } }];
+async function saveProject() {
+  if (!project.layers.length) return toast('Nothing to save yet.');
+  try {
+    if (window.showSaveFilePicker) {
+      fileHandle ??= await showSaveFilePicker({ suggestedName: 'my-edit.gojo', types: PROJECT_TYPES });
+      const out = await fileHandle.createWritable(); await out.write(packProject()); await out.close();
+    } else {
+      const url = URL.createObjectURL(packProject()); h('a', { href: url, download: 'my-edit.gojo' }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+    toast('Project saved.');
+  } catch (e) { if (e.name !== 'AbortError') { fileHandle = null; toast(`Save failed: ${e.message}`); } }
+}
+function entered() { history.length = 0; future.length = 0; fileHandle = null; dirty = true; app.refresh(); $('scroller').scrollLeft = 0; }
+async function openFile(file) {
+  app.pause();
+  try { await openProject(file); entered(); toast('Project opened.'); } catch (e) { toast(e.message); }
+}
+function goHome() { app.pause(); keep().then(() => showHome({ onOpen: entered, onError: toast })); }
+$('homeBtn').onclick = goHome;
+$('fileBtn').onclick = () => {
+  app.pause();
+  modal.replaceChildren(h('h2', {}, 'File'), h('p', {}, 'Your work saves automatically to Projects. Save a .gojo file for a copy you can keep or move.'),
+    h('div', { class: 'chips' }, h('button', { class: 'primary', onclick: () => { modal.close(); saveProject(); } }, 'Save project file'),
+      h('button', { onclick: () => { modal.close(); goHome(); } }, 'All projects'),
+      h('button', { onclick: () => { modal.close(); showControls(); } }, 'Controls')),
+    h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Close')));
+  modal.showModal();
+};
+
+// ---- dialogs ----
+const modal = $('modal');
+const field = (label, control) => h('div', { class: 'field' }, h('span', {}, label), control);
+const pick = (value, options) => h('select', {}, options.map(([v, t]) => h('option', { value: v, selected: v === value && '' }, t)));
+
+$('settingsBtn').onclick = () => {
+  const bpm = h('input', { type: 'number', min: 30, max: 300, step: 0.1, value: project.bpm });
+  const off = h('input', { type: 'number', step: 0.01, value: project.beatOffset });
+  const size = pick(`${project.width}x${project.height}`, [...new Set([`${project.width}x${project.height}`, '1080x1920', '1920x1080', '1080x1080', '1080x1350'])].map(s => [s, s]));
+  let taps = [];
+  const tap = h('button', { onclick: () => { const n = performance.now(); if (n - (taps.at(-1) ?? 0) > 2000) taps = []; taps.push(n); if (taps.length > 2) bpm.value = (60000 / ((n - taps[0]) / (taps.length - 1))).toFixed(1); } }, 'Tap the beat');
+  modal.replaceChildren(h('h2', {}, 'Project'), h('p', {}, `Gojo Motion ${__VERSION__}`), field('Canvas size', size), field('Beat speed (BPM)', bpm), field('', tap),
+    field('First beat at (s)', off), field('', h('button', { onclick: () => (off.value = state.time.toFixed(2)) }, 'Use playhead')),
+    h('p', {}, 'Beat Shake, Zoom Pulse and Beat Flash follow these beats. Red ticks on the timeline mark them.'),
+    h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Cancel'), h('button', { class: 'primary', onclick: () => {
+      app.snapshot(); project.bpm = Math.min(300, Math.max(30, +bpm.value || 120)); project.beatOffset = +off.value || 0;
+      [project.width, project.height] = size.value.split('x').map(Number); modal.close(); app.refresh();
+    } }, 'Save')));
+  modal.showModal();
+};
+
+let exporting = null;
+$('exportBtn').onclick = () => {
+  app.pause();
+  const fps = pick('120', [['30', '30 fps'], ['60', '60 fps'], ['120', '120 fps'], ['240', '240 fps (big file, slow export)'], ['custom', 'Custom…']]);
+  const res = pick('1080', [['1080', '1080p'], ['720', '720p']]);
+  const quality = pick('high', [['standard', 'Standard'], ['high', 'High'], ['max', 'Max']]);
+  const range = pick('sdr', [['sdr', 'Normal (plays everywhere)'], ['hdr', 'HDR (HLG)']]);
+  const white = pick('0.9', [['0.75', 'Standard'], ['0.9', 'Bright'], ['1', 'Max bright']]);
+  const custom = h('input', { type: 'number', min: 1, max: 240, step: 1, value: 144, 'aria-label': 'Custom frame rate' });
+  const customRow = field('Frames per second (1-240)', custom), rate = () => (fps.value === 'custom' ? Math.min(240, Math.max(1, Math.round(+custom.value) || 60)) : +fps.value);
+  const whiteRow = field('HDR brightness', white), note = h('p', {}, '');
+  const start = h('button', { class: 'primary' }, 'Export');
+  const update = async () => {
+    customRow.style.display = fps.value === 'custom' ? '' : 'none';
+    const hdr = range.value === 'hdr'; whiteRow.style.display = hdr ? '' : 'none';
+    const { width, height } = outputSize(+res.value), c = hdr && await hdrCodec(width, height, rate());
+    const small = Math.min(width, height) < +res.value ? ' (your project is smaller than this, so it keeps its own size)' : '';
+    note.textContent = !hdr ? `${width}x${height} MP4${small}. Shakes and blur are rendered fresh for every frame.`
+      : c ? `${width}x${height}, ${c.label}. The preview stays normal brightness; the HDR shows on an HDR screen.`
+        : 'This browser cannot encode 10-bit HDR. Use Chrome or Edge on the PC, or export Normal.';
+    start.disabled = !projectEnd() || (hdr && !c);
+  };
+  range.onchange = fps.onchange = res.onchange = custom.onchange = update;
+  start.onclick = () => runExport({ fps: rate(), res: +res.value, quality: quality.value, hdr: range.value === 'hdr', white: +white.value });
+  modal.replaceChildren(h('h2', {}, 'Export'), field('Frame rate', fps), customRow, field('Resolution', res), field('Quality', quality), field('Color', range), whiteRow, note,
+    h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Cancel'), start));
+  update(); modal.showModal();
+};
+
+async function runExport(opts) {
+  const bar = h('progress', { max: 1, value: 0 }), pct = h('p', {}, 'Starting…'), abort = new AbortController();
+  modal.replaceChildren(h('h2', {}, 'Exporting'), bar, pct, h('p', {}, 'Keep this tab open and the screen on.'),
+    h('div', { class: 'actions' }, h('button', { onclick: () => abort.abort() }, 'Cancel')));
+  exporting = abort;
+  try {
+    const out = await exportVideo({ ...opts, signal: abort.signal, onProgress: p => { bar.value = p; pct.textContent = `${Math.round(p * 100)}%`; } });
+    showResult(out);
+  } catch (e) {
+    console.error(e);
+    modal.replaceChildren(h('h2', {}, abort.signal.aborted ? 'Export cancelled' : 'Export failed'), h('p', {}, e.message), h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Close')));
+  } finally { exporting = null; dirty = true; }
+}
+let resultUrl;
+function showResult(out) {
+  if (resultUrl) URL.revokeObjectURL(resultUrl);
+  resultUrl = URL.createObjectURL(out.blob);
+  window.lastExport = out;
+  const name = `gojo-motion-${out.fps}fps.mp4`, file = new File([out.blob], name, { type: 'video/mp4' });
+  modal.replaceChildren(h('h2', {}, 'Done'), h('video', { src: resultUrl, controls: '', playsinline: '' }),
+    h('p', {}, `${out.width}x${out.height}, ${out.fps} fps, ${out.codecLabel}, ${(out.blob.size / 1e6).toFixed(1)} MB`),
+    h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Close'),
+      navigator.canShare?.({ files: [file] }) && h('button', { onclick: () => navigator.share({ files: [file] }).catch(() => {}) }, 'Share / Save to Photos'),
+      h('a', { class: 'btn primary', href: resultUrl, download: name, id: 'download' }, 'Download')));
+}
+modal.addEventListener('cancel', e => { if (exporting) e.preventDefault(); });
+
+app.refresh();
+bindScrub(app);
+requestAnimationFrame(tick);
+// Autosave, then start on the projects screen.
+let autosaveFailed = false;
+const thumbnail = () => {
+  const c = document.createElement('canvas'), k = 240 / Math.max(project.width, project.height);
+  c.width = Math.round(project.width * k); c.height = Math.round(project.height * k);
+  c.getContext('2d').drawImage($('view'), 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.75);
+};
+useThumbnail(thumbnail);
+function keep() { return autosave(thumbnail).catch(e => { if (!autosaveFailed) toast(`Autosave is not working (${e.message}). Use File > Save.`); autosaveFailed = true; }); }
+setInterval(keep, 1500);
+document.addEventListener('visibilitychange', keep);
+showHome({ onOpen: entered, onError: toast });
+firstLaunch();
+window.gojo = { project, state, assets, app, exportVideo, packProject, openProject };
