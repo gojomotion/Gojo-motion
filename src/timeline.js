@@ -8,6 +8,7 @@ import { h } from './inspector.js';
 import { layerMenu, popup } from './menu.js';
 import { keyContext } from './inspector.js';
 import { childrenOf } from './layers.js';
+import { filmstrip } from './thumbs.js';
 
 const $ = id => document.getElementById(id);
 let PAD = 32; // space left of 0s, so the playhead knob is never cut off
@@ -96,6 +97,7 @@ export function drawTimeline(app) {
   PAD = wide.matches ? 32 : $('scroller').clientWidth / 2;
   $('tl').style.width = `${Math.ceil(span() * z) + PAD * 2}px`;
   $('ruler').style.marginLeft = $('rows').style.marginLeft = `${PAD}px`;
+  $('tl').style.setProperty('--pad', `${PAD}px`); $('tl').style.setProperty('--sec', `${z}px`);
   const step = z > 150 ? 0.5 : z > 50 ? 1 : 2, ruler = [];
   for (let t = 0; t <= span(); t += step) ruler.push(h('span', { style: `left:${t * z}px` }, wide.matches ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}${t % 1 ? '.5' : ''}` : `${t}s`));
   if ($('zoomPct')) $('zoomPct').textContent = `${Math.round(z / 60 * 100)}%`;
@@ -109,16 +111,20 @@ export function drawTimeline(app) {
   $('rows').replaceChildren(...lines, ...[...project.layers].reverse().flatMap(l => {
     const label = `${l.parent ? '↳ ' : ''}${l.type === 'text' ? l.text : l.type === 'adjust' ? 'FX layer' : l.group ? `⊟ ${l.name}` : l.name}`;
     const clip = h('div', { class: `clip ${l.type}${l.id === state.selected ? ' sel' : ''}${isHidden(l) ? ' off' : ''}`, 'data-id': l.id, style: `left:${l.start * z}px;width:${Math.max(24, l.dur * z)}px` },
-      label, h('em', { class: 'l' }), h('em', { class: 'r' }), keyTimes(l).map(t => h('u', { class: 'key', title: `Keyframe at ${t.toFixed(2)}s. Drag to move, hold or right-click to delete.`, style: `left:${t * z}px`, 'data-t': t })));
+      h('span', { class: 'cliplabel' }, label), h('em', { class: 'l' }), h('em', { class: 'r' }), keyTimes(l).map(t => h('u', { class: 'key', title: `Keyframe at ${t.toFixed(2)}s. Drag to move, hold or right-click to delete.`, style: `left:${t * z}px`, 'data-t': t })));
     clip.onpointerdown = e => { touching = false; if (e.button === 0) drag(e, l, clip, app); };
     clip.oncontextmenu = e => { e.preventDefault(); if (touching) return; if (e.target.tagName === 'U') return removeKey(app, shownTracks(l), Number(e.target.dataset.t), e.clientX, e.clientY); state.selected = l.id; app.refresh(); layerMenu(l, app, e.clientX, e.clientY); };
+    const film = filmstrip(l, Math.max(24, l.dur * z), wide.matches ? 28 : 34, z, () => { if (!holding) drawTimeline(app); });
+    if (film) { clip.prepend(film); clip.classList.add('pictured'); }
     if (l.type === 'audio' && audioOf(l)) {
       const wave = h('canvas', { class: 'wave', width: Math.min(4000, Math.max(1, Math.round(l.dur * z))), height: 30 });
       drawWave(wave, audioOf(l), l.inPoint, l.dur * speedOf(l)); clip.prepend(wave);
     }
     const eye = h('button', { class: `eye${l.hidden ? ' shut' : ''}`, 'data-eye': l.id, 'aria-pressed': String(!!l.hidden), 'aria-label': `${l.hidden ? 'Show' : 'Hide'} ${label}`, title: l.hidden ? 'Show layer' : 'Hide layer',
       onclick: () => toggleHidden(app, l) });
-    const row = h('div', { class: 'row' }, eye, clip);
+    const small = film && h('canvas', { class: 'chipthumb', width: 40, height: 40 });
+    if (small) small.getContext('2d').drawImage(film, 0, 0, film.height, film.height, 0, 0, 40, 40);
+    const row = h('div', { class: 'row' }, h('div', { class: 'rowchip' }, eye, small), clip);
     return [row];
   }));
   // keep the selected row in sight when the timeline is short
