@@ -281,5 +281,7 @@
   "A new Recent row keeps your last 10 effects": "「最近使った項目」に直近10個のエフェクト",
   "3D Cube rebuilt: Spin Y, Spin X and Lighting": "3Dキューブを作り直し：Spin Y、Spin X、ライティング",
   "Motion Blur and Blur use Alight Motion numbers; shakes live under Alight Motion": "モーションブラーとブラーはAlight Motionの数値に。シェイクはAlight Motion内に",
-  "If the in-app update does not start, a direct installer button is there": "更新が始まらないときはインストーラーのボタンがあります"
+  "If the in-app update does not start, a direct installer button is there": "更新が始まらないときはインストーラーのボタンがあります",
+  "White playhead with a time bubble, and red flags for beat markers": "白い再生ヘッドと時間表示、マーカーは赤い旗に",
+  "Previous and next marker buttons on phones": "スマホに前後のマーカーへ移動するボタン"
 }

@@ -2,7 +2,7 @@
 import { h } from './inspector.js';
 
 /** The version name people see. package.json keeps a numeric version for update checks. */
-export const RELEASE = 'Gojo Motion B2.3 (public beta)';
+export const RELEASE = 'Gojo Motion B2.4 (public beta)';
 export const RELEASES = 'https://github.com/gojomotion/Gojo-motion/releases/latest/download/';
 export const SITE = 'https://gojomotion.github.io/Gojo-motion/';
 
@@ -12,10 +12,8 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
-  'A new Recent row keeps your last 10 effects',
-  '3D Cube rebuilt: Spin Y, Spin X and Lighting',
-  'Motion Blur and Blur use Alight Motion numbers; shakes live under Alight Motion',
-  'If the in-app update does not start, a direct installer button is there',
+  'White playhead with a time bubble, and red flags for beat markers',
+  'Previous and next marker buttons on phones',
 ];
 
 const LAST = 'gojo-motion-version', SNOOZE = 'gojo-motion-update-later', DAY = 24 * 3600e3;
