@@ -78,3 +78,4 @@ final class EditorController: UIViewController, WKNavigationDelegate, WKUIDelega
         present(alert, animated: true)
     }
 }
+// iPhone app build
