@@ -17,12 +17,13 @@ await page.evaluate(() => { const l = window.gojo.project.layers[0]; l.effects[0
 await menu('Share code…');
 const code = await page.$eval('.codebox textarea', a => a.value); console.log('code length', code.length, code.slice(0, 6));
 await page.screenshot({ path: 'test/out/share-1.png' });
+console.log('qr shown:', !!await page.$('.codebox canvas.qr'));
 await page.evaluate(() => document.querySelector('.codebox').close());
 await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.includes('Projects')).click()); await wait(600);
 await fresh();
 await menu('Paste share code…');
 await page.type('.codebox textarea', 'hello'); await page.click('.codebox .primary'); await wait(300); console.log('bad code leaves layer alone:', await page.evaluate(() => window.gojo.project.layers[0].effects.length === 0));
-await page.$eval('.codebox textarea', (a, v) => (a.value = v), code); await page.click('.codebox .primary'); await wait(600);
+await page.$eval('.codebox textarea', (a, v) => (a.value = v), 'https://goojomotion.github.io/app/#c=' + code); await page.click('.codebox .primary'); await wait(600);
 console.log(await page.evaluate(() => { const l = window.gojo.project.layers[0]; return JSON.stringify([l.effects.map(f => [f.type, f.params.magnitude]), l.props.rotation]); }));
 console.log('errors', errors);
 await browser.close();

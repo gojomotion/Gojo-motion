@@ -22,3 +22,11 @@ pack('runtime', 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asynci
 pack('rife', 'models/rife-4.25-fp32.onnx');
 pack('esrgan', 'models/realesr-animevideov3.onnx');
 cpSync('models/LICENSES.txt', 'dist/ai/LICENSES.txt');
+
+// The public site: a download page, the web app under app/, and version.json for update notices.
+const { version } = JSON.parse(readFileSync('package.json'));
+mkdirSync('dist/pages', { recursive: true });
+cpSync('dist/site', 'dist/pages/app', { recursive: true });
+cpSync('dist/ai', 'dist/pages/app/ai', { recursive: true });
+writeFileSync('dist/pages/version.json', JSON.stringify({ version }));
+writeFileSync('dist/pages/index.html', readFileSync('src/download.html', 'utf8').replaceAll('VERSION', version));

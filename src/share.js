@@ -12,7 +12,7 @@ export async function toCode(style) {
 /** Reads a code somebody sent. Only known settings and effects are taken from it. */
 export async function fromCode(text) {
   try {
-    const clean = text.replace(/\s/g, '');
+    const clean = text.replace(/\s/g, '').replace(/^https?:[^#]*#c=/i, ''); // a whole share link works too
     if (!clean.startsWith(PREFIX)) throw 0;
     const bytes = Uint8Array.from(atob(clean.slice(PREFIX.length)), c => c.charCodeAt(0));
     const data = JSON.parse(new TextDecoder().decode(await pipe(bytes, new DecompressionStream('deflate-raw'))));
