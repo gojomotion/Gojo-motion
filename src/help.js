@@ -5,7 +5,7 @@ const SECTIONS = [
   ['Timeline', ['Drag the pink playhead or the time ruler to scrub', 'Drag a clip to move it, its ends to trim, up or down to restack', 'Hold or right-click a clip: duplicate, copy, paste, presets', '✂ Split cuts at the playhead. ⚑ drops a marker. Clips snap to markers']],
   ['Keyframes', ['◆ keys position, size, rotation and opacity at the playhead', 'Move the playhead, then drag the picture or change a value', 'In the rows under the clip: drag a diamond to retime, hold it to delete, tap ∿ to shape that curve']],
   ['Groups', ['☰ Layers: hold a layer, tap more, then Group', 'Parent a layer to a null object to move several together']],
-  ['Keyboard', ['Space play, ← → one frame, Home / End start and end, , . markers', 'S split, K keyframe, M marker, Delete remove', 'Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save a project file']],
+  ['Keyboard', ['Space play, ← → one frame, Home / End start and end, , . markers', 'S split, K keyframe, M marker, Delete remove', 'Ctrl+C / Ctrl+V copy and paste a layer (also across projects)', 'Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save a project file']],
 ];
 export function showControls() {
   const box = document.getElementById('modal'), el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });

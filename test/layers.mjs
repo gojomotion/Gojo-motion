@@ -82,7 +82,7 @@ await page.select('select[aria-label=Parent]', nullId); await wait(300); console
 // three keyframes, a different curve on each stretch, and the keyframe rows
 await g(() => { const x = window.gojo, l = x.project.layers[0]; delete l.parent; l.props.rotation = { keys: [{ t: 0, v: 0, ease: 'linear' }, { t: 1, v: 90, ease: 'linear' }, { t: 2, v: 0, ease: 'linear' }] }; x.state.selected = l.id; x.app.seek(0); x.app.refresh(); }); await wait(500);
 await page.click('.curveseg'); await wait(500);
-await page.click('.xf [aria-label="cubic in"]'); await wait(200); await page.click('.xf [data-stretch="1"]'); await wait(300); await page.click('.xf [aria-label="cubic out"]'); await wait(300);
+await page.click('.xf [aria-label="ease in"]'); await wait(200); await page.click('.xf [data-stretch="1"]'); await wait(300); await page.click('.xf [aria-label="ease out"]'); await wait(300);
 console.log('curves per stretch:', await g(() => JSON.stringify(window.gojo.project.layers[0].props.rotation.keys.map(k => k.ease))));
 await page.screenshot({ path: 'test/out/keys.png' });
 await g(() => { window.gojo.project.layers.splice(1); window.gojo.app.refresh(); });

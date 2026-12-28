@@ -191,3 +191,7 @@ a.btn{text-decoration:none;display:inline-block}
 /* The centre handle stays out of the picture's way until you reach for it. */
 #handle{width:24px;height:24px;margin:-12px 0 0 -12px;opacity:.45}#handle:hover,#handle:active{opacity:1}
 @media (max-width:899px){#transport .toolrow{flex-wrap:wrap;overflow:visible;gap:3px}#transport .toolrow button{padding:6px 6px}#extract{display:none}}
+/* Edge grips: never wider than a third of the clip, so short clips can still be moved. */
+.clip em{width:min(14px,30%)}.clip.sel em{background:#fff}.clip.sel em::after{position:absolute;inset:0;text-align:center;font:700 14px/36px system-ui;color:#1a1f2b}.clip.sel em.l::after{content:"‹"}.clip.sel em.r::after{content:"›"}
+.gradrow{display:flex;gap:8px;align-items:center;margin:8px 0}.gradbar{flex:1;height:18px;border-radius:5px}.gradrow input[type=color]{width:34px;height:30px;padding:0}
+.types .grad{display:block;width:30px;height:18px;border-radius:4px;margin:auto}.grad.linear{background:linear-gradient(#000,#fff)}.grad.radial{background:radial-gradient(circle,#000,#fff)}.grad.sweep{background:conic-gradient(#000,#fff)}

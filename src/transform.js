@@ -1,7 +1,7 @@
 // The Transform panel: Move / Rotate / Size / Skew, each with its own keyframe button and easing graph.
 import { project, valueAt, setValue, toggleKey, keyIndex, isKeyed, TRANSFORM, BEZIERS, EASE_NAMES, CURVES, curveName, easeFn } from './model.js';
 import { easeGraph, curveTools } from './graph.js';
-import { snapCentre, hideGuides } from './guides.js';
+import { snapPosition, hideGuides } from './guides.js';
 import { h } from './inspector.js';
 
 const view = { tab: 'move', mode: 'main', axis: 'rotation', size: 'w', skew: 'skewX', linked: true, pivot: false, pro: false };
@@ -46,17 +46,18 @@ export function transformPanel(l, app, { syncers, localTime }) {
 
   function keypad(label, value, write) {
     view.mode = 'keys'; live = [];
-    let text = String(round(value)), fresh = true;
+    let text = String(round(value)), fresh = true, signed = false; // signed: ± was pressed on the old value
     const out = h('output', {}, text);
     const press = k => {
       if (k === '✓') { const v = Number(text); if (text !== '' && Number.isFinite(v)) { app.pause(); app.snapshot(); write(v); } view.mode = 'main'; app.refresh(); return; }
-      if (k === '⌫') text = fresh ? '' : text.slice(0, -1);
-      else if (k === '±') text = text.startsWith('-') ? text.slice(1) : `-${text}`;
-      else { if (fresh) text = ''; if (k !== '.' || !text.includes('.')) text += k; }
-      fresh = false; out.textContent = text || '0';
+      // While the old value is still showing, ± only flips its sign: the next digit starts a new number with that sign.
+      if (k === '±') { text = text.startsWith('-') ? text.slice(1) : `-${text}`; signed ||= fresh; }
+      else if (k === '−') { text = '-'; fresh = false; }
+      else if (k === '⌫') { text = fresh ? '' : text.slice(0, -1); fresh = false; }
+      else { if (fresh) text = signed && text.startsWith('-') ? '-' : ''; if (k !== '.' || !text.includes('.')) text += k; fresh = false; } out.textContent = text || '0';
     };
     const pad = h('div', { class: 'keypad', tabindex: 0, onkeydown: e => {
-      const k = e.key === 'Enter' ? '✓' : e.key === 'Backspace' ? '⌫' : e.key === '-' ? '±' : /^[0-9.]$/.test(e.key) ? e.key : null;
+      const k = e.key === 'Enter' ? '✓' : e.key === 'Backspace' ? '⌫' : e.key === '-' ? (fresh ? '−' : '±') : /^[0-9.]$/.test(e.key) ? e.key : null;
       if (e.key === 'Escape') { view.mode = 'main'; draw(); }
       if (k) { e.preventDefault(); press(k); }
       e.stopPropagation();
@@ -74,7 +75,7 @@ export function transformPanel(l, app, { syncers, localTime }) {
     drag(pad, () => ({ x: get(kx), y: get(ky), k: project.width / document.getElementById('view').getBoundingClientRect().width }),
       (ev, dx, dy, s) => {
         let px = Math.round(s.x + dx * s.k), py = Math.round(s.y + dy * s.k);
-        if (!view.pivot) [px, py] = snapCentre(px, py, s.k);
+        if (!view.pivot) [px, py] = snapPosition(px, py, s.k, l.parent ? null : app.extent(l));
         set(kx, px); set(ky, py);
       },
       () => { const now = performance.now(); if (now - lastTap < 350) { view.pivot = !view.pivot; draw(); app.redraw(); } lastTap = now; });
@@ -133,10 +134,16 @@ export function transformPanel(l, app, { syncers, localTime }) {
     const name = TABS.find(x => x[0] === view.tab)[1];
     const back = h('button', { 'aria-label': `Back to ${name}`, onclick: () => { view.mode = 'main'; draw(); } }, '‹');
     if (!tracks().length) return [back, h('p', { class: 'warn' }, `Put two ${name} keyframes (◆) at two different times, then shape the curve between them here.`)];
-    const times = () => tracks()[0].keys.map(k => k.t);
+    // Every keyed time of this tool: one axis may have keyframes the others do not.
+    const times = () => [...new Set(tracks().flatMap(p => p.keys.map(k => k.t)))].sort((a, b) => a - b);
     const segment = () => { const k = times(), now = t(); let i = 0; while (i < k.length - 2 && k[i + 1] <= now + 0.008) i++; return i; };
-    const starts = () => { const at = times()[segment()]; return tracks().map(p => p.keys.find(k => Math.abs(k.t - at) < 1 / 60)).filter(Boolean); };
-    const ease = () => starts()[0].ease;
+    // The key that drives each axis through this stretch, axes that actually move first (their curve is the one shown).
+    const starts = () => {
+      const at = times()[segment()];
+      return tracks().map(p => { const i = p.keys.findLastIndex(k => k.t <= at + 1 / 120); return i >= 0 && i < p.keys.length - 1 ? [p.keys[i], p.keys[i + 1].v !== p.keys[i].v] : null; })
+        .filter(Boolean).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    };
+    const ease = () => starts()[0]?.ease ?? 'linear';
     const apply = e => { starts().forEach(k => (k.ease = Array.isArray(e) ? [...e] : e)); app.redraw(); };
     const progress = () => { const k = times(), n = segment(); return Math.min(1, Math.max(0, (t() - k[n]) / (k[n + 1] - k[n]))); };
     const editor = easeGraph({ begin: () => app.snapshot(), get: ease, set: apply, at: progress });

@@ -1,0 +1,22 @@
+// Effects browser: top folders, the Alight Motion section and one category inside it.
+import puppeteer from 'puppeteer-core';
+import path from 'node:path';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], protocolTimeout: 90000 });
+const page = await browser.newPage(); await page.evaluateOnNewDocument(() => localStorage.setItem('gojo-motion-seen-controls', '1'));
+const errors = []; page.on('pageerror', e => errors.push(e.message));
+const wait = ms => new Promise(r => setTimeout(r, ms)), g = (f, a) => page.evaluate(f, a);
+const press = t => g(t => [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(t)).click(), t);
+await page.setViewport({ width: 1100, height: 700 });
+await page.goto('file://' + path.resolve('dist/GojoMotion.html')); await wait(900);
+await press('+ New project'); await wait(300);
+await (await page.$('#import')).uploadFile('src/assets/gojo.jpg'); await wait(1000);
+await g(() => document.querySelector('[data-tool=effects]').click()); await press('+ Add effect');
+const names = () => g(() => [...document.querySelectorAll('#library .card')].map(c => c.textContent));
+const open = n => g(n => [...document.querySelectorAll('#library .card')].find(c => c.querySelector('span').textContent === n).click(), n);
+await wait(1500); console.log('top:', await names()); await page.screenshot({ path: 'test/out/lib-1.png' });
+await open('Alight Motion'); await wait(1500); console.log('library:', await names()); await page.screenshot({ path: 'test/out/lib-2.png' });
+await open('3D'); await wait(800); console.log('3D:', await names());
+await press('‹ Back'); await open('Mask & Key'); await wait(1500); console.log('Mask & Key:', await names()); await page.screenshot({ path: 'test/out/lib-3.png' });
+await page.$eval('#library input[type=search]', i => { i.value = 'shake'; i.oninput({ target: i }); }); await wait(500); console.log('search shake:', await names());
+console.log('errors:', errors);
+await browser.close();

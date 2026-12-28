@@ -10,15 +10,29 @@ export const SHAPES = {
 };
 function polygon(g, points, w, h) { points.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * w, y * h)); g.closePath(); }
 
+/** No fill, a solid colour, or a two-colour linear / radial / sweep gradient, smooth or cut into even bands. */
+function paint(g, { fill = 'solid', color, color2 = '#ff3d9a', angle = 90, steps = 0, w, h }) {
+  if (fill === 'none') return 'transparent';
+  if (fill === 'solid') return color;
+  const a = (angle * Math.PI) / 180, x = Math.cos(a), y = Math.sin(a), half = (Math.abs(w * x) + Math.abs(h * y)) / 2;
+  const gradient = fill === 'sweep' ? g.createConicGradient(a, w / 2, h / 2) : fill === 'radial' ? g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2)
+    : g.createLinearGradient(w / 2 - x * half, h / 2 - y * half, w / 2 + x * half, h / 2 + y * half);
+  const mix = k => '#' + [1, 3, 5].map(i => Math.round(parseInt(color.slice(i, i + 2), 16) * (1 - k) + parseInt(color2.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+  if (steps < 2) { gradient.addColorStop(0, color); gradient.addColorStop(1, color2); }
+  else for (let i = 0; i < steps; i++) { const c = mix(i / (steps - 1)); gradient.addColorStop(i / steps, c); gradient.addColorStop((i + 1) / steps, c); }
+  return gradient;
+}
+
 const cache = new Map();
 export function shapeSource(layer) {
-  const key = [layer.shape, layer.color, layer.w, layer.h, layer.outline].join('|');
+  const key = [layer.shape, layer.color, layer.w, layer.h, layer.outline, layer.fill, layer.color2, layer.angle, layer.steps].join('|');
   let hit = cache.get(layer.id);
   if (hit?.key === key) return hit.src;
   const c = document.createElement('canvas'), pad = Math.ceil(layer.outline / 2) + 2;
   c.width = layer.w + pad * 2; c.height = layer.h + pad * 2;
   const g = c.getContext('2d'); g.translate(pad, pad); g.beginPath(); SHAPES[layer.shape](g, layer.w, layer.h);
-  if (layer.outline) { g.strokeStyle = layer.color; g.lineWidth = layer.outline; g.lineJoin = 'round'; g.stroke(); } else { g.fillStyle = layer.color; g.fill(); }
+  const style = layer.outline && layer.fill === 'none' ? layer.color : paint(g, layer);
+  if (layer.outline) { g.strokeStyle = style; g.lineWidth = layer.outline; g.lineJoin = 'round'; g.stroke(); } else { g.fillStyle = style; g.fill(); }
   const src = { image: c, width: c.width, height: c.height };
   cache.set(layer.id, { key, src });
   return src;

@@ -1,7 +1,8 @@
-// Effects tab: every effect and preset is demonstrated live on a Gojo picture, rendered by the real compositor.
+// Effects tab: every effect is demonstrated live on a Gojo picture, rendered by the real compositor.
 import gojo from './assets/gojo.jpg';
 import { newLayer } from './model.js';
-import { EFFECTS, PRESETS } from './effects.js';
+import { EFFECTS } from './effects.js';
+import { LIBRARIES, OWN_FOLDERS } from './catalog.js';
 import { createRenderer } from './renderer.js';
 import { h, makeEffect } from './inspector.js';
 
@@ -11,9 +12,11 @@ let renderer, cards = [], running = false, last = 0;
 
 function card(name, list, onPick) {
   const canvas = h('canvas', { width: W, height: H });
-  const layer = newLayer('video', { dur: 1e6, effects: list.map(([t, o]) => makeEffect(t, o)) });
+  const layer = newLayer('video', { dur: 1e6, fit: 'cover', effects: list.map(([t, o]) => makeEffect(t, o)) });
   if (list.some(([t]) => t === 'longShadow' || t === 'dropShadow')) layer.props.scale = 55; // a full frame has no room to cast one
-  cards.push({ canvas, demo: { width: 1080, height: 1440, layers: [layer] } });
+  const layers = [layer];
+  if (list.some(([t]) => t === 'displace' || t === 'polarDisplace')) layers.unshift(newLayer('video', { dur: 1e6, fit: 'cover' })); // a map needs something behind it
+  cards.push({ canvas, demo: { width: 1080, height: 1440, layers } });
   return h('button', { class: 'card', onclick: onPick }, canvas, h('span', {}, name));
 }
 // Stronger or more frequent settings for the tiny preview only.
@@ -40,27 +43,39 @@ function loop(now) {
 }
 
 const demo = (type) => DEMO[type] ?? [[type, {}]];
-const COVERS = { 'Color & Light': 'invert', 'Matte & Mask': 'circleMask', Transitions: 'radialWipe', '3D': 'cubeFlip', Motion: 'swirl' };
-const cover = folder => (EFFECTS[COVERS[folder]] ? demo(COVERS[folder]) : contents(folder)[0].list);
-const ORDER = ['Presets', 'Shake', 'Motion', 'Transitions', '3D', 'Distortion', 'Color & Light', 'Drawing & Edge', 'Blur', 'Matte & Mask'];
-const contents = folder => (folder === 'Presets' ? Object.entries(PRESETS).map(([name, list]) => ({ name, list, folder }))
-  : Object.entries(EFFECTS).filter(([, e]) => e.group === folder).map(([type, e]) => ({ name: e.name, list: demo(type), type, folder })));
+const COVERS = { Color: 'invert', 'Mask & Key': 'circleMask', '3D': 'cubeFlip', Transform: 'swirl', Distort: 'kaleidoscope', Drawing: 'findEdges', Blur: 'blur', Opacity: 'noiseDissolve' };
+const one = type => ({ name: EFFECTS[type].name, list: demo(type), type });
+/** A folder is a name plus either effects or more folders. */
+const folderOf = (name, keys) => ({ name, items: keys.map(one) });
+const tree = () => [...OWN_FOLDERS.map(g => folderOf(g, Object.keys(EFFECTS).filter(k => EFFECTS[k].group === g))),
+  ...Object.entries(LIBRARIES).map(([name, categories]) => ({ name, folders: categories.map(([c, keys]) => folderOf(c, keys)) }))];
+const count = f => (f.items ? f.items.length : f.folders.reduce((n, x) => n + x.items.length, 0));
+const cover = f => (EFFECTS[COVERS[f.name]] ? demo(COVERS[f.name]) : f.items ? f.items[0].list : cover(f.folders[0]));
 
-/** The effects window: category folders first, a folder's effects after opening it, search across everything. */
+/** The effects window: folders first (libraries hold the source app's categories), search across everything. */
 export function openLibrary(dialog, { onPick }) {
-  let folder = null, query = '';
+  let path = [], query = '';
   const title = h('h2', {}), body = h('div', {});
-  const back = h('button', { onclick: () => { folder = null; draw(); } }, '‹ Back');
+  const back = h('button', { onclick: () => { path.pop(); draw(); } }, '‹ Back');
   const search = h('input', { type: 'search', placeholder: 'Search effects', 'aria-label': 'Search effects', oninput: e => { query = e.target.value.trim().toLowerCase(); draw(); } });
-  const effect = item => card(item.name, item.list, () => { dialog.close(); onPick(item.type ? [[item.type, {}]] : item.list); });
+  const effect = item => card(item.name, item.list, () => { dialog.close(); onPick([[item.type, {}]]); });
+  const open = f => { const el = card(f.name, cover(f), () => { path.push(f); draw(); }); el.classList.add('folder'); el.append(h('small', {}, `${count(f)} inside`)); return el; };
+  /** Every effect once, with the folder names it can be searched by. */
+  const everything = () => {
+    const found = new Map();
+    for (const top of tree()) for (const f of top.folders ?? [top]) for (const item of f.items) {
+      const key = item.type, entry = found.get(key) ?? { item, words: item.name };
+      entry.words += ` ${top.name} ${f.name}`; found.set(key, entry);
+    }
+    return [...found.values()];
+  };
   function draw() {
     cards = cards.filter(c => c.canvas.isConnected && !dialog.contains(c.canvas)); // the old view's demos are going away
-    back.hidden = !folder || !!query;
-    title.textContent = query ? 'Search' : folder ?? 'Effects';
-    let items;
-    if (query) items = ORDER.flatMap(contents).filter(i => `${i.name} ${i.folder}`.toLowerCase().includes(query)).map(effect);
-    else if (folder) items = contents(folder).map(effect);
-    else items = ORDER.filter(f => contents(f).length).map(f => { const el = card(f, cover(f), () => { folder = f; draw(); }); el.classList.add('folder'); el.append(h('small', {}, `${contents(f).length} inside`)); return el; });
+    const here = path.at(-1);
+    back.hidden = !here || !!query;
+    title.textContent = query ? 'Search' : here ? path.map(f => f.name).join(' › ') : 'Effects';
+    const items = query ? everything().filter(e => e.words.toLowerCase().includes(query)).map(e => effect(e.item))
+      : here?.items ? here.items.map(effect) : (here?.folders ?? tree()).map(open);
     body.replaceChildren(items.length ? h('div', { class: 'cards' }, items) : h('p', { class: 'hint' }, 'No effect matches that.'));
     if (!running) { running = true; requestAnimationFrame(loop); }
   }

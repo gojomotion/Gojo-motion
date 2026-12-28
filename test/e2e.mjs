@@ -1,7 +1,7 @@
 // End to end in Chrome: projects, easing graphs, draggable keyframes, timeline, effect folders, shapes, masks, exports.
 import puppeteer from 'puppeteer-core';
 import path from 'node:path';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 mkdirSync('test/out', { recursive: true });
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], protocolTimeout: 240000 });
 const page = await browser.newPage(); await page.evaluateOnNewDocument(() => localStorage.setItem('gojo-motion-seen-controls', '1'));
@@ -47,7 +47,7 @@ const ruler = await (await page.$('#ruler')).boundingBox(); await page.mouse.cli
 console.log('click on ruler at 2s ->', await g(() => window.gojo.state.time.toFixed(2)));
 // An effect setting gets a graph too.
 await tool('effects'); await click('+ Add effect'); await wait(2500); await page.screenshot({ path: 'test/out/folders.png' });
-await page.evaluate(() => [...document.querySelectorAll('#library .card')].find(c => c.textContent.startsWith('3D')).click()); await wait(2500);
+for (const folder of ['Alight Motion', '3D']) { await page.evaluate(f => [...document.querySelectorAll('#library .card')].find(c => c.querySelector('span').textContent === f).click(), folder); await wait(1200); }
 console.log('3D folder:', await g(() => [...document.querySelectorAll('#library .card span')].map(x => x.textContent)));
 await page.screenshot({ path: 'test/out/folder3d.png' }); await page.click('#library [aria-label="Close effects"]');
 await card('Swirl');
@@ -68,12 +68,7 @@ console.log('export with shape, masks, warps and keyed swirl, frames:', frames);
 await page.setViewport({ width: 390, height: 844 }); await wait(1500);
 await page.screenshot({ path: 'test/out/phone12.png' });
 await page.setViewport({ width: 1366, height: 800 }); await wait(500);
-// 240 fps export, then 120 fps and HDR exports.
-console.log('240 fps export:', await g(async () => { const r = await window.gojo.exportVideo({ fps: 240, res: 720 }); return `${r.codecLabel} ${r.frames} frames`; }));
-for (const opts of [{ fps: 120, res: 720 }, { fps: 30, res: 720, hdr: true }]) {
-  const out = await page.evaluate(async o => { const r = await window.gojo.exportVideo(o); const b64 = await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result.split(',')[1]); f.readAsDataURL(r.blob); }); return { b64, frames: r.frames, codec: r.codecLabel }; }, opts);
-  writeFileSync(`test/out/${opts.hdr ? 'hdr' : 'shake120'}.mp4`, Buffer.from(out.b64, 'base64')); console.log('export', opts.fps, out.codec, out.frames);
-}
+// (240 fps, 120 fps and HDR exports are covered by test/export.mjs.)
 // Projects: leave, come back after a restart, open, make another, round-trip a project file.
 const snap = await g(() => JSON.stringify(window.gojo.project));
 await click('‹ Projects'); await wait(1200);

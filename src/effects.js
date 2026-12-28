@@ -12,6 +12,12 @@ const A = (key, name, min, max, from, to, secs = 0.5) => ({ key, name, min, max,
 const C = (key, name, def) => ({ key, name, def, color: true });
 /** A pick-one setting; the value is the option's number. */
 const O = (key, name, options) => ({ key, name, options, def: 0 });
+const LUM = [0.2126, 0.7152, 0.0722], RED = [1, 0, 0], GREEN = [0, 1, 0], BLUE = [0, 0, 1];
+const CHANNEL_RGBL = [RED, GREEN, BLUE, LUM], CHANNEL_LRGB = [LUM, RED, GREEN, BLUE];
+function mapSettings(s, p, channels, first, second) {
+  s.mapA = channels[Math.round(first)]; s.mapB = channels[Math.round(second)];
+  s.mapEdges = Math.round(p.edges ?? 1); s.mapCenter = p.fromCenter ?? 0; s.mapInvert = p.invert ?? 0;
+}
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 const rad = d => (d * Math.PI) / 180;
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -63,8 +69,12 @@ export const EFFECTS = {
     motion(p, t, s) { const k = Math.min(1, Math.max(0, t / p.duration)), e = 1 - (1 - k) ** 3; s.rot += rad(360 * p.turns) * (1 - e); s.scale *= p.zoom / 100 + (1 - p.zoom / 100) * e; } },
   tiles: { name: 'Tiles', group: 'Distortion', params: [P('count', 'Tiles across', 0.2, 12, 0.1, 3), P('mirror', 'Mirror (0/1)', 0, 1, 1, 1)],
     look(p, t, s) { s.tiles = p.count; s.tileMirror = p.mirror; } },
-  displace: { name: 'Displacement Map', group: 'Distortion', params: [P('x', 'Shift X', -400, 400, 1, 60), P('y', 'Shift Y', -400, 400, 1, 60), P('below', 'Bend layers below (0/1)', 0, 1, 1, 0)],
-    look(p, t, s) { s.dispX = p.x; s.dispY = p.y; s.dispBelow = p.below; } },
+  // Settings and behaviour follow Alight Motion's published effect guide: this layer is only the map. It turns invisible
+  // and bends what is behind it; black moves nothing, white moves the full amount.
+  displace: { name: 'Displacement Map', group: 'Distortion', params: [P('x', 'Offset X', -1000, 1000, 1, 60), P('y', 'Offset Y', -1000, 1000, 1, 60),
+      O('channelX', 'X uses', ['Red', 'Green', 'Blue', 'Luminance']), { ...O('channelY', 'Y uses', ['Red', 'Green', 'Blue', 'Luminance']), def: 1 },
+      { ...O('edges', 'Edges', ['Repeat', 'Mirror', 'Clear', 'Tile']), def: 1 }, O('fromCenter', 'From center', ['Off', 'On']), O('invert', 'Invert', ['Off', 'On'])],
+    look(p, t, s) { s.map = 1; s.dispX = p.x; s.dispY = p.y; mapSettings(s, p, CHANNEL_RGBL, p.channelX ?? 0, p.channelY ?? 1); } },
   wipe: { name: 'Wipe', group: 'Transitions', params: [A('progress', 'Progress %', 0, 100, 0, 100), P('angle', 'Angle', 0, 360, 1, 0), P('feather', 'Feather', 0, 600, 1, 20)],
     look(p, t, s) { s.wipe = 1; s.progress = p.progress / 100; s.wipeAngle = rad(p.angle); s.wipeFeather = p.feather; } },
   radialWipe: { name: 'Radial Wipe', group: 'Transitions', params: [A('progress', 'Amount %', 0, 100, 0, 100), O('direction', 'Direction', ['Clockwise', 'Counterclockwise', 'Both ways']), P('count', 'Number of wipes', 1, 24, 1, 1), P('angle', 'Start angle', 0, 360, 1, 0), P('feather', 'Feather', 0, 90, 1, 2)],
@@ -75,8 +85,11 @@ export const EFFECTS = {
     look(p, t, s) { if (p.progress > 0) { s.curl = p.progress / 100; s.curlAngle = rad(p.angle); s.curlRadius = p.radius; } } },
   longShadow: { name: 'Long Shadow', group: 'Color & Light', params: [P('angle', 'Angle', 0, 360, 1, 45), P('length', 'Length', 0, 1200, 1, 250), P('opacity', 'Opacity %', 0, 100, 1, 100), P('fade', 'Fade %', 0, 100, 1, 35), C('color', 'Color', '#000000')],
     look(p, t, s) { s.shadowX = Math.cos(rad(p.angle)) * p.length; s.shadowY = Math.sin(rad(p.angle)) * p.length; s.shadow = p.opacity / 100; s.shadowFade = p.fade / 100; s.shadowColor = rgb(p.color ?? '#000000'); } },
-  polarDisplace: { name: 'Polar Displacement Map', group: 'Distortion', params: [P('angle', 'Angle', -2880, 2880, 1, 180), P('inset', 'Inset/Outset', -600, 600, 1, 0), P('below', 'Bend layers below (0/1)', 0, 1, 1, 0)],
-    look(p, t, s) { s.polarAngle = rad(p.angle); s.polarInset = p.inset; s.dispBelow = p.below; } },
+  polarDisplace: { name: 'Polar Displacement Map', group: 'Distortion', params: [P('angle', 'Angle', -3600, 3600, 0.1, 180), P('inset', 'Inset/Outset', -1000, 1000, 0.1, 0),
+      O('channelA', '\u03c6 (turn) uses', ['Luminance', 'Red', 'Green', 'Blue']), O('channelR', '\u03c1 (in/out) uses', ['Luminance', 'Red', 'Green', 'Blue']),
+      { ...O('edges', 'Edges', ['Repeat', 'Mirror', 'Clear', 'Tile']), def: 1 }, P('centerX', 'Center X', -5000, 5000, 1, 0), P('centerY', 'Center Y', -5000, 5000, 1, 0),
+      O('fromCenter', 'From center', ['Off', 'On']), O('invert', 'Invert', ['Off', 'On'])],
+    look(p, t, s) { s.map = 2; s.polarAngle = rad(p.angle); s.polarInset = p.inset; s.centerX = p.centerX ?? 0; s.centerY = p.centerY ?? 0; mapSettings(s, p, CHANNEL_LRGB, p.channelA ?? 0, p.channelR ?? 0); } },
   copyBackground: { name: 'Copy Background', group: 'Matte & Mask', params: [], look(p, t, s) { s.copyBg = 1; } },
   gradient: { name: 'Gradient', group: 'Color & Light', params: [C('from', 'Start color', '#000000'), C('to', 'End color', '#ffffff'), P('angle', 'Angle', 0, 360, 1, 90), P('radial', 'Radial (0/1)', 0, 1, 1, 0), P('amount', 'Amount %', 0, 100, 1, 100)],
     look(p, t, s) { s.gradient = p.amount / 100; s.gradA = rgb(p.from); s.gradB = rgb(p.to); s.gradAngle = rad(p.angle); s.gradRadial = p.radial; } },
@@ -142,9 +155,3 @@ export const EFFECTS = {
 };
 
 Object.assign(EFFECTS, FILTERS);
-export const PRESETS = {
-  'Hard beat shake': [['beatShake', {}], ['motionBlur', {}], ['rgbSplit', { beatOnly: 1, amount: 30 }]],
-  'Smooth float': [['oscillate', { magnitude: 30, frequency: 0.8 }], ['autoShake', { magnitude: 12, frequency: 2 }], ['motionBlur', {}]],
-  'Flash drop': [['flash', {}], ['zoomPulse', {}], ['beatShake', { magnitude: 140, angle: 0 }], ['motionBlur', { shutter: 250 }]],
-  'Glow edit': [['glow', { strength: 25, threshold: 82 }], ['color', { brightness: 100 }], ['sharpen', {}], ['vignette', { amount: 35 }]],
-};

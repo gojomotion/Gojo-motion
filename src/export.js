@@ -1,5 +1,5 @@
 // Frame-exact render to MP4: every output frame is composited on its own, at any frame rate.
-import { Input, BlobSource, ALL_FORMATS, CanvasSink, Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource,
+import { Input, BlobSource, ALL_FORMATS, CanvasSink, Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource,
   EncodedVideoPacketSource, EncodedPacket, canEncodeAudio, canEncodeVideo, QUALITY_HIGH } from 'mediabunny';
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
 import { project, assets, activeAt, projectEnd, valueAt, isKeyed } from './model.js';
@@ -68,8 +68,10 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
   const bitrate = Math.round(Math.min(80e6, width * height * 60 * BITRATES[quality] * Math.sqrt(fps / 60)));
   const canvas = document.createElement('canvas'), renderer = createRenderer(canvas);
   renderer.render(0, scale, () => null);
+  // MP4 cannot hold transparency, so a transparent background goes out as WebM (VP9 with alpha).
+  const clear = project.background === 'transparent' && !hdr, cutout = clear && createCutout(width, height);
 
-  const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
+  const output = new Output({ format: clear ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
   let video, encoder, convert, pixels, codecLabel = 'H.264', encodeError = null, pending = Promise.resolve();
   if (hdr) {
     const c = await hdrCodec(width, height, fps);
@@ -86,6 +88,10 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
     });
     encoder.configure({ codec: c.str, width, height, bitrate, framerate: fps });
     convert = createHlgConverter(width, height, white); pixels = new Uint8Array(width * height * 4);
+  } else if (clear) {
+    if (!(await canEncodeVideo('vp9', { width, height, bitrate }))) throw new Error('This device cannot export transparency. Pick a background colour under Project.');
+    codecLabel = 'VP9, transparent';
+    video = new CanvasSource(cutout.canvas, { codec: 'vp9', bitrate, keyFrameInterval: 2, alpha: 'keep' });
   } else {
     const opts = { codec: 'avc', bitrate, keyFrameInterval: 2 };
     if (fps > 60 && width * height > 1280 * 720) opts.fullCodecString = 'avc1.640034';
@@ -97,8 +103,8 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
   const audio = await mixAudio(total / fps);
   let audioSource = null;
   if (audio) {
-    if (!(await canEncodeAudio('aac'))) registerAacEncoder();
-    audioSource = new AudioBufferSource({ codec: 'aac', bitrate: QUALITY_HIGH });
+    if (!clear && !(await canEncodeAudio('aac'))) registerAacEncoder();
+    audioSource = new AudioBufferSource({ codec: clear ? 'opus' : 'aac', bitrate: QUALITY_HIGH });
     output.addAudioTrack(audioSource);
   }
 
@@ -112,7 +118,9 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
       if (encodeError) throw encodeError;
       const T = i / fps, frames = new Map();
       for (const l of project.layers) if (feeds.has(l.id) && activeAt(l, T)) frames.set(l.id, await feeds.get(l.id).next());
-      renderer.render(T, scale, l => l.type === 'video' ? frames.get(l.id) : l.type === 'text' ? textSource(l) : l.type === 'shape' ? shapeSource(l) : imageSource(l));
+      const source = l => l.type === 'video' ? frames.get(l.id) : l.type === 'text' ? textSource(l) : l.type === 'shape' ? shapeSource(l) : imageSource(l);
+      if (clear) cutout.draw(renderer, () => renderer.render(T, scale, source, project, '#000000'), () => renderer.render(T, scale, source, project, '#ffffff'));
+      else renderer.render(T, scale, source);
       if (hdr) {
         renderer.readPixels(pixels);
         const frame = new VideoFrame(convert(pixels), { format: 'I420P10', codedWidth: width, codedHeight: height,
@@ -127,7 +135,24 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
   } catch (e) { await output.cancel().catch(() => {}); throw e; }
   finally { for (const f of feeds.values()) f.input.dispose?.(); }
   onProgress(1);
-  return { blob: new Blob([output.target.buffer], { type: 'video/mp4' }), width, height, fps, frames: total, codecLabel };
+  return { blob: new Blob([output.target.buffer], { type: clear ? 'video/webm' : 'video/mp4' }), width, height, fps, frames: total, codecLabel };
+}
+
+/** Recovers transparency: render over black and over white; where they differ, the frame is see-through. */
+function createCutout(width, height) {
+  const canvas = Object.assign(document.createElement('canvas'), { width, height }), g = canvas.getContext('2d');
+  const black = new Uint8Array(width * height * 4), white = new Uint8Array(width * height * 4), image = g.createImageData(width, height), out = image.data;
+  return {
+    canvas,
+    draw(renderer, onBlack, onWhite) {
+      onBlack(); renderer.readPixels(black); onWhite(); renderer.readPixels(white);
+      for (let y = 0; y < height; y++) for (let x = 0, i = (height - 1 - y) * width * 4, o = y * width * 4; x < width; x++, i += 4, o += 4) { // GL rows run bottom-up
+        const a = 255 - Math.max(0, white[i + 1] - black[i + 1]), k = a ? 255 / a : 0;
+        out[o] = black[i] * k; out[o + 1] = black[i + 1] * k; out[o + 2] = black[i + 2] * k; out[o + 3] = a;
+      }
+      g.putImageData(image, 0, 0);
+    },
+  };
 }
 
 export function imageSource(l) {

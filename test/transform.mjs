@@ -38,7 +38,7 @@ await drag('.xf .graph', 30, -30, [0.3, 0.75]); console.log('after dragging a ha
 const curve = () => g(() => JSON.stringify(window.gojo.project.layers[0].props.x.keys[0].ease));
 const tool = async n => { await page.click(`.xf [data-curve=${n}]`); await wait(200); return curve(); };
 console.log('overshoot on:', await tool('overshoot'), 'off:', await tool('overshoot'), 'invert:', await tool('invert'));
-await tool('copy'); await page.click('.xf [aria-label="cubic in"]'); await wait(200); console.log('after preset', await curve(), 'pasted back:', await tool('paste'));
+await tool('copy'); await page.click('.xf [aria-label="ease in"]'); await wait(200); console.log('after preset', await curve(), 'pasted back:', await tool('paste'));
 await press('Easing graph'); await g(() => window.gojo.app.seek(0)); await wait(500);
 for (let i = 0; i < 2; i++) { await page.click('.pad'); await wait(80); } await wait(400);
 await drag('.pad', 50, 50); console.log(await props(['pivotX', 'pivotY'])); console.log('pivot dot shown:', await g(() => !document.getElementById('pivot').hidden)); await shot('pivot');

@@ -1,9 +1,10 @@
+import { EFFECTS } from './effects.js';
 // Saving work: a library of projects in the browser's database (autosaved), and .gojo files that carry their media.
 import { project, assets, state, uid, complete } from './model.js';
 import { importFile } from './media.js';
 
 const MAGIC = 'GOJOPRJ1';
-export const blank = (name = 'New project') => ({ name, width: 1080, height: 1920, bpm: 120, beatOffset: 0, markers: [], fonts: {}, layers: [] });
+export const blank = (name = 'New project') => ({ name, width: 1080, height: 1080, bpm: 120, beatOffset: 0, markers: [], fonts: {}, background: '#000000', layers: [] });
 const usedIds = () => [...new Set(project.layers.map(l => l.assetId).filter(Boolean))];
 const describe = id => { const a = assets.get(id); return { id, name: a.name, type: a.file.type, size: a.file.size }; };
 const snapshot = () => ({ version: 1, project: structuredClone(project), assets: usedIds().map(describe) });
@@ -11,6 +12,8 @@ const snapshot = () => ({ version: 1, project: structuredClone(project), assets:
 async function load(doc, fileFor) {
   if (doc.version !== 1) throw new Error('This project was made by a newer Gojo Motion.');
   for (const d of doc.assets) if (!assets.has(d.id)) await importFile(await fileFor(d), d.id);
+  // settings added to an effect since the project was saved start at their defaults
+  for (const l of doc.project.layers) for (const fx of l.effects) for (const d of EFFECTS[fx.type]?.params ?? []) fx.params[d.key] ??= d.def;
   Object.assign(project, blank(), complete(doc.project));
   state.selected = null; state.time = 0;
 }

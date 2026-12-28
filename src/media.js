@@ -61,9 +61,3 @@ export function textSource(layer) {
   texts.set(layer.id, { key, src });
   return src;
 }
-
-/** Project size from the first clip, capped at 1080p. */
-export function sizeFrom(a) {
-  const k = Math.min(1, 1920 / Math.max(a.width, a.height), 1080 / Math.min(a.width, a.height));
-  project.width = Math.round((a.width * k) / 2) * 2; project.height = Math.round((a.height * k) / 2) * 2;
-}

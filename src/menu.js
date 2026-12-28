@@ -41,13 +41,28 @@ function insert(app, layer, above) {
   project.layers.splice(at, 0, layer); state.selected = layer.id; app.refresh();
 }
 
+// The layer clipboard lives for the whole session, so it carries over between projects (media stays loaded).
+export const hasLayer = () => !!clipboard;
+export function copyLayer(app, l) {
+  clipboard = { layer: structuredClone(l), font: project.fonts?.[l.font] }; // an imported font travels with its text
+  app.toast('Layer copied. Paste it here or in another project.');
+}
+/** Pastes at the playhead, above `above` or on top. Works in an empty project. */
+export function pasteLayer(app, above) {
+  if (!clipboard) return;
+  const layer = { ...copy(clipboard.layer), start: state.time };
+  if (!project.layers.some(x => x.id === layer.parent)) delete layer.parent; // its parent stayed behind
+  insert(app, layer, above);
+  if (clipboard.font && !project.fonts[layer.font]) { project.fonts = { ...project.fonts, [layer.font]: clipboard.font }; app.refresh(); }
+}
+
 export function layerMenu(l, app, x, y) {
   popup([
     [l.name],
     ['Duplicate layer', () => insert(app, copy(l), l)],
-    ['Copy layer', () => { clipboard = structuredClone(l); app.toast('Layer copied.'); }],
-    clipboard && ['Paste layer at playhead', () => insert(app, { ...copy(clipboard), start: state.time }, l)],
-    clipboard && ['Paste style', () => { applyStyle(app, l, styleOf(clipboard)); app.toast('Style pasted.'); }],
+    ['Copy layer', () => copyLayer(app, l)],
+    clipboard && ['Paste layer at playhead', () => pasteLayer(app, l)],
+    clipboard && ['Paste style', () => { applyStyle(app, l, styleOf(clipboard.layer)); app.toast('Style pasted.'); }],
     l.effects.length && ['Copy effects', () => copyEffects(app, l)],
     effectClipboard && ['Paste effects', () => pasteEffects(app, l)],
     ['Save preset', () => {

@@ -1,5 +1,5 @@
 // Right-hand (desktop) / bottom (phone) panel for the selected layer.
-import { project, assets, state, TRANSFORM, EASES, EASE_NAMES, BLENDS, uid, valueAt, keyIndex, isKeyed, setValue, toggleKey } from './model.js';
+import { project, assets, state, TRANSFORM, BLENDS, uid, valueAt, keyIndex, isKeyed, setValue, toggleKey, CURVES, curveName } from './model.js';
 import { EFFECTS } from './effects.js';
 import { openLibrary } from './library.js';
 import { easeGraph, curveTools } from './graph.js';
@@ -42,12 +42,12 @@ export function drawInspector(root, app) {
     const range = h('input', { type: 'range', min: def.min, max: def.max, step: def.step, 'aria-label': def.name });
     const num = h('input', { type: 'number', step: def.step, 'aria-label': def.name });
     const key = h('button', { title: 'Keyframe at playhead' }, '◇');
-    const ease = h('select', { 'aria-label': `${def.name} easing`, title: 'Easing from this keyframe to the next' }, [...Object.keys(EASES), 'custom'].map(e => h('option', { value: e }, EASE_NAMES[e] ?? e)));
+    const ease = h('select', { 'aria-label': `${def.name} easing`, title: 'Easing from this keyframe to the next' }, [...Object.keys(CURVES), 'bounce', 'hold', 'custom'].map(e => h('option', { value: e }, e)));
     // The graph edits the stretch between two keyframes that the playhead is in (or nearest to).
     const segment = () => { const keys = obj[def.key].keys, t = localTime(l); let i = 0; while (i < keys.length - 2 && keys[i + 1].t <= t + 0.008) i++; return i; };
     const current = () => obj[def.key].keys[segment()];
     const title = h('div', { class: 'easetitle' });
-    const graph = easeGraph({ begin: () => app.snapshot(), get: () => current().ease, set: v => { current().ease = v; ease.value = 'custom'; app.redraw(); } });
+    const graph = easeGraph({ begin: () => app.snapshot(), get: () => current().ease, set: v => { current().ease = v; ease.value = curveName(v) ?? 'custom'; app.redraw(); } });
     const tools = curveTools({ ease: () => current().ease, apply: e => { current().ease = e; app.redraw(); sync(); }, begin: () => app.snapshot(), toast: app.toast });
     
     const flat = h('p', { class: 'warn' }, 'Every keyframe has the same value, so nothing moves yet. Move onto one and change it.');
@@ -67,7 +67,7 @@ export function drawInspector(root, app) {
         title.textContent = `Easing graph: ${def.name}, ${keys[n].t.toFixed(2)}s to ${keys[n + 1].t.toFixed(2)}s`;
         if (stretches.childElementCount !== (keys.length > 2 ? keys.length - 1 : 0)) stretches.replaceChildren(...(keys.length > 2 ? keys.slice(0, -1).map((k, i) => h('button', { onclick: () => { app.pause(); app.seek(l.start + obj[def.key].keys[i].t); sync(); } }, `${i + 1}→${i + 2}`)) : []));
         [...stretches.children].forEach((b, i) => b.classList.toggle('on', i === n));
-        ease.value = Array.isArray(e) ? 'custom' : e; graph.draw(); tools.refresh();
+        ease.value = (Array.isArray(e) ? curveName(e) : ['linear', 'bounce', 'hold'].includes(e) && e) || 'custom'; graph.draw(); tools.refresh();
         flat.style.display = keys.every(k => k.v === keys[0].v) ? '' : 'none';
       }
     };
@@ -83,7 +83,7 @@ export function drawInspector(root, app) {
       app.snapshot(); toggleKey(obj, def.key, localTime(l)); app.refresh();
       if (first) app.toast('Keyframe added. Now move the playhead and change the value.');
     };
-    ease.onchange = () => { if (ease.value === 'custom') return; app.snapshot(); current().ease = ease.value; sync(); app.redraw(); };
+    ease.onchange = () => { if (ease.value === 'custom') return; app.snapshot(); current().ease = ['linear', 'bounce', 'hold'].includes(ease.value) ? ease.value : [...CURVES[ease.value]]; sync(); app.redraw(); };
     syncers.push(sync); sync();
     const jump = dir => { // previous / next keyframe
       const times = (obj[def.key].keys ?? []).map(k => k.t), t = localTime(l);
@@ -103,7 +103,7 @@ export function drawInspector(root, app) {
   openTool = id => { section = id; };
   const tools = [
     visual && ['transform', 'Move & Transform', '✥'], visual && ['effects', `Effects${l.effects.length ? ` (${l.effects.length})` : ''}`, '✦'],
-    visual && l.type !== 'null' && ['blend', 'Blending & Opacity', '◑'], l.type === 'text' && ['text', 'Text', 'T'], l.type === 'shape' && ['shape', 'Shape Options', '◯'],
+    visual && l.type !== 'null' && ['blend', 'Blending & Opacity', '◑'], l.type === 'text' && ['text', 'Text', 'T'], l.type === 'shape' && ['fill', 'Color & Fill', '◍'], l.type === 'shape' && ['shape', 'Shape Options', '◯'],
     hasSound && ['audio', 'Audio & Beats', '♪'],
   ].filter(Boolean);
   const open = id => { section = id; drawInspector(root, app); root.scrollTop = 0; app.redraw(); };
@@ -141,8 +141,38 @@ export function drawInspector(root, app) {
     const number = (label, key, min, max) => h('div', { class: 'prop' }, h('span', {}, label), h('input', { type: 'number', value: l[key], 'aria-label': label,
       onchange: e => { app.snapshot(); l[key] = Math.min(max, Math.max(min, Math.round(+e.target.value) || min)); app.refresh(); } }));
     root.append(h('h3', {}, 'Shape'), select('Shape', l.shape, Object.keys(SHAPES).map(k => [k, k]), v => (l.shape = v)),
-      h('div', { class: 'prop' }, h('span', {}, 'Color'), h('input', { type: 'color', value: l.color, 'aria-label': 'Color', oninput: e => { l.color = e.target.value; app.redraw(); } })),
       number('Width', 'w', 4, 2000), number('Height', 'h', 4, 2000), number('Outline (0 = filled)', 'outline', 0, 200));
+  }
+
+  if (section === 'fill') {
+    const mode = l.fill ?? 'solid';
+    const swatch = (label, key, initial) => h('div', { class: 'prop' }, h('span', {}, label), h('input', { type: 'color', value: l[key] ?? initial, 'aria-label': label,
+      onfocus: () => app.snapshot(), oninput: e => { l[key] = e.target.value; app.redraw(); } }));
+    const slider = (label, key, initial, max) => {
+      const num = h('input', { type: 'number', min: 0, max, value: l[key] ?? initial, 'aria-label': label });
+      const range = h('input', { type: 'range', min: 0, max, value: l[key] ?? initial, 'aria-label': `${label} slider` });
+      const set = v => { l[key] = Math.min(max, Math.max(0, Math.round(+v) || 0)); num.value = range.value = l[key]; app.redraw(); };
+      range.onpointerdown = () => app.snapshot(); range.oninput = () => set(range.value);
+      num.onchange = () => { app.snapshot(); set(num.value); };
+      return h('div', { class: 'prop' }, h('span', {}, label), range, num);
+    };
+    // Laid out like Alight Motion's Color & Fill: fill kind on top, then gradient type, then the gradient bar.
+    const kind = ['none', 'solid'].includes(mode) ? mode : 'gradient';
+    const choose = (v, label, content, on) => h('button', { 'data-fill': v, title: label, 'aria-label': label, class: on ? 'on' : '', onclick: () => { app.snapshot(); l.fill = v; app.refresh(); } }, content);
+    root.append(h('h3', {}, 'Color & Fill'), h('div', { class: 'cuts fits' },
+      choose('none', 'No fill', '⃠ None', kind === 'none'), choose('solid', 'Solid color', '■ Solid', kind === 'solid'), choose('linear', 'Gradient', '◧ Gradient', kind === 'gradient')));
+    if (kind === 'solid') root.append(swatch('Color', 'color', '#8b5cf6'));
+    if (kind === 'gradient') {
+      const bar = h('div', { class: 'gradbar' });
+      const paintBar = () => (bar.style.background = `linear-gradient(90deg, ${l.color}, ${l.color2 ?? '#ff3d9a'})`);
+      const stop = (label, key, initial) => h('input', { type: 'color', value: l[key] ?? initial, 'aria-label': label, title: label,
+        onfocus: () => app.snapshot(), oninput: e => { l[key] = e.target.value; paintBar(); app.redraw(); } });
+      paintBar();
+      root.append(h('div', { class: 'cuts fits types' }, [['linear', 'Linear gradient'], ['radial', 'Radial gradient'], ['sweep', 'Sweep gradient']].map(([v, label]) =>
+        choose(v, label, h('i', { class: `grad ${v}` }), mode === v))),
+        h('div', { class: 'gradrow' }, stop(mode === 'radial' ? 'Center color' : 'Start color', 'color', '#8b5cf6'), bar, stop(mode === 'radial' ? 'Edge color' : 'End color', 'color2', '#ff3d9a')),
+        ...(mode === 'radial' ? [] : [slider('Angle', 'angle', 90, 360)]), slider('Steps (0 = smooth)', 'steps', 0, 24));
+    }
   }
 
   if (section === 'effects') {

@@ -15,7 +15,8 @@ uniform vec4 uXf[${SAMPLES}];
 uniform int uN, uMirror, uFlip, uAdjust, uTileMirror, uMask, uMirrorSide;
 uniform float uPixel,uSwirl,uSwirlR,uBulge,uBulgeR,uWave,uWaveLen,uWavePhase,uSlices,uSliceSpin,uFeather,uMaskInvert;
 uniform vec4 uMaskBox;
-uniform float uTurn,uTip,uDepth,uRotX,uRotY,uDispBelow;
+uniform float uTurn,uTip,uDepth,uRotX,uRotY;
+uniform int uMap, uMapEdges; uniform vec3 uMapA, uMapB; uniform vec2 uMapCentre; uniform float uMapCenter, uMapInvert;
 uniform float uProgress,uWipeAngle,uWipeFeather,uCube,uCurl,uCurlAngle,uCurlR,uShadow,uShadowFade;
 uniform vec2 uShadowVec;
 uniform int uWipe, uCubeVertical, uCopyBg, uBlend, uShadowDrop;
@@ -73,11 +74,8 @@ vec4 split(vec2 uv){
   if(uRgb!=vec2(0.0)){ vec4 r=tex(uv+uRgb/uSize), b=tex(uv-uRgb/uSize); c=vec4(r.r,c.g,b.b,max(c.a,max(r.a,b.a))); }
   return c;
 }
-// Twist and push a point round the centre by how bright the map is there.
-vec2 polar(vec2 q, float lum){
-  float r=length(q)+(lum-0.5)*2.0*uPolarInset, a=atan(q.y,q.x)+lum*uPolarAngle;
-  return r*vec2(cos(a), sin(a));
-}
+// How far a map pixel pushes: 0..1 from black to white, or -1..1 around mid grey with "from center".
+float mapValue(vec3 col, vec3 channel){ float v=dot(col, channel); if(uMapInvert>0.5) v=1.0-v; return uMapCenter>0.5 ? (v-0.5)*2.0 : v; }
 void main(){
   vec2 frag=vec2(gl_FragCoord.x, uRes.y-gl_FragCoord.y);   // pixels, y down
   vec2 p=frag-uRes*0.5;
@@ -113,8 +111,6 @@ void main(){
     else if(front<1e5){ p+=d*(front-x); shade=x>0.0 ? 1.0-0.4*x/uCurlR : 1.0; }
     else seen=0.0;
   }
-  if((uPolarAngle!=0.0 || uPolarInset!=0.0) && uDispBelow<0.5){ vec4 m=tex(toUv(p,uXf[uN/2])); if(m.a>0.0) p=uXf[uN/2].xy+polar(p-uXf[uN/2].xy, dot(m.rgb/m.a,vec3(.2126,.7152,.0722))); }
-  if(uDisp!=vec2(0.0) && uDispBelow<0.5){ vec4 m=tex(toUv(p,uXf[uN/2])); if(m.a>0.0) p+=(dot(m.rgb/m.a,vec3(.2126,.7152,.0722))-0.5)*2.0*uDisp; }
   vec4 c=vec4(0.0);
   for(int i=0;i<uN;i++) c+=split(toUv(p,uXf[i]));
   c/=float(uN);
@@ -161,13 +157,15 @@ void main(){
   }
   a*=seen;
   vec4 base=texelFetch(uBase, ivec2(gl_FragCoord.xy), 0);
-  if(uDispBelow>0.5){   // this layer is only the map: its brightness bends whatever is under it
-    float lum=dot(col,vec3(.2126,.7152,.0722));
+  if(uMap>0){   // this layer is only the map: it shows what is behind it, bent by its own pixels
     vec2 from=frag-uRes*0.5;
-    if(uPolarAngle!=0.0 || uPolarInset!=0.0) from=polar(from, lum);
-    from+=(lum-0.5)*2.0*uDisp+uRes*0.5;
-    vec2 at=clamp(vec2(from.x, uRes.y-from.y), vec2(0.5), uRes-0.5);
-    o=vec4(mix(base.rgb, texelFetch(uBase, ivec2(at), 0).rgb, a*uOpacity),1.0); return;
+    if(uMap==1) from+=vec2(mapValue(col,uMapA), mapValue(col,uMapB))*uDisp;
+    else { vec2 q=from-uMapCentre; float r=length(q)+mapValue(col,uMapB)*uPolarInset, ang=atan(q.y,q.x)+mapValue(col,uMapA)*uPolarAngle; from=uMapCentre+r*vec2(cos(ang), sin(ang)); }
+    vec2 q=(from+uRes*0.5)/uRes;
+    bool gone=uMapEdges==2 && (any(lessThan(q,vec2(0.0))) || any(greaterThan(q,vec2(1.0))));
+    q=uMapEdges==1 ? 1.0-abs(mod(q,2.0)-1.0) : uMapEdges==3 ? fract(q) : clamp(q,0.0,1.0);
+    vec2 at=clamp(vec2(q.x, 1.0-q.y)*uRes, vec2(0.5), uRes-0.5);
+    o=vec4(mix(base.rgb, gone ? vec3(0.0) : texelFetch(uBase, ivec2(at), 0).rgb, a*uOpacity),1.0); return;
   }
   float under=0.0;   // how much of this pixel is the layer's shadow
   if(uShadow>0.0 && a<1.0){
@@ -189,6 +187,15 @@ void main(){
   if(uBlend>0) col=blend(base.rgb, col);
   o=vec4(mix(base.rgb,col,a*uOpacity),1.0);
 }`;
+
+/** The drawn size of a layer's picture before its own transform, on a W x H frame (scale = frame px per project px). */
+function baseSize(layer, src, W, H, scale) {
+  const rx = W / src.width, ry = H / src.height;
+  if (layer.fit === 'stretch' && (layer.type === 'video' || layer.type === 'image')) return [W, H];
+  // natural: one picture pixel per project pixel, shrunk only if it would not fit (never enlarged, never cropped)
+  const k = layer.type === 'text' || layer.type === 'shape' ? scale : layer.fit === 'cover' || layer.fit === 'stretch' ? Math.max(rx, ry) : layer.fit === 'contain' ? Math.min(rx, ry) : Math.min(scale, rx, ry);
+  return [src.width * k, src.height * k];
+}
 
 export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
@@ -231,7 +238,7 @@ export function createRenderer(canvas) {
     const at = key => valueAt(pr[key], t), rad = key => (at(key) * Math.PI) / 180;
     const s = { x: valueAt(pr.x, t), y: valueAt(pr.y, t), scale: (valueAt(pr.scale, t) / 100) * (1800 / Math.max(200, 1800 - at('z'))),
       wide: at('wide') / 100, tall: at('tall') / 100, rotX: rad('rotationX'), rotY: rad('rotationY'), skewX: Math.tan(rad('skewX')), skewY: Math.tan(rad('skewY')), pivotX: at('pivotX'), pivotY: at('pivotY'), rot: (valueAt(pr.rotation, t) * Math.PI) / 180,
-      opacity: valueAt(pr.opacity, t) / 100, shutter: 0, rgbX: 0, rgbY: 0, blur: 0, glow: 0, glowRadius: 0, threshold: 0, flash: 0, bright: 1, contrast: 1, sat: 1, hue: 0, sharpen: 0, vignette: 0, invert: 0, glitch: 0, glitchSeed: 0, tiles: 0, tileMirror: 1, dispX: 0, dispY: 0, dispBelow: 0, polarAngle: 0, polarInset: 0, copyBg: 0, crop: [0, 0, 0, 0], ratio: 0, gradient: 0, gradA: [0, 0, 0], gradB: [1, 1, 1], gradAngle: 0, gradRadial: 0, levels: 0, frost: 0, shadowSoft: 0, shadowDrop: 0, shadowColor: [0, 0, 0], wipe: 0, progress: 1, wipeAngle: 0, wipeFeather: 0, wipeDir: 0, wipeCount: 1, cube: 0, cubeVertical: 0, curl: 0, curlAngle: 0, curlRadius: 100, shadow: 0, shadowX: 0, shadowY: 0, shadowFade: 0, lens: 0, ripple: 0, rippleLength: 180, ripplePhase: 0, mask: 0, maskX: 0, maskY: 0, maskW: 0, maskH: 0, feather: 0, maskInvert: 0, pixel: 0, swirl: 0, swirlR: 1, bulge: 0, bulgeR: 1, wave: 0, waveLength: 300, wavePhase: 0, slices: 0, sliceSpin: 0, mirrorSide: 0, turn: 0, tip: 0, depth: 1800 };
+      opacity: valueAt(pr.opacity, t) / 100, shutter: 0, map: 0, mapEdges: 1, mapA: [0, 0, 0], mapB: [0, 0, 0], mapCenter: 0, mapInvert: 0, centerX: 0, centerY: 0, rgbX: 0, rgbY: 0, blur: 0, glow: 0, glowRadius: 0, threshold: 0, flash: 0, bright: 1, contrast: 1, sat: 1, hue: 0, sharpen: 0, vignette: 0, invert: 0, glitch: 0, glitchSeed: 0, tiles: 0, tileMirror: 1, dispX: 0, dispY: 0, polarAngle: 0, polarInset: 0, copyBg: 0, crop: [0, 0, 0, 0], ratio: 0, gradient: 0, gradA: [0, 0, 0], gradB: [1, 1, 1], gradAngle: 0, gradRadial: 0, levels: 0, frost: 0, shadowSoft: 0, shadowDrop: 0, shadowColor: [0, 0, 0], wipe: 0, progress: 1, wipeAngle: 0, wipeFeather: 0, wipeDir: 0, wipeCount: 1, cube: 0, cubeVertical: 0, curl: 0, curlAngle: 0, curlRadius: 100, shadow: 0, shadowX: 0, shadowY: 0, shadowFade: 0, lens: 0, ripple: 0, rippleLength: 180, ripplePhase: 0, mask: 0, maskX: 0, maskY: 0, maskW: 0, maskH: 0, feather: 0, maskInvert: 0, pixel: 0, swirl: 0, swirlR: 1, bulge: 0, bulgeR: 1, wave: 0, waveLength: 300, wavePhase: 0, slices: 0, sliceSpin: 0, mirrorSide: 0, turn: 0, tip: 0, depth: 1800 };
     s.filters = [];
     for (const fx of layer.effects) {
       if (!fx.on) continue;
@@ -259,6 +266,7 @@ export function createRenderer(canvas) {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, base);
     gl.uniform1i(U.uSolo, 0); gl.uniform1i(U.uN, 1); gl.uniform4f(U['uXf[0]'], 0, 0, 1, 0);
     gl.uniform1i(U.uFlip, 1); gl.uniform2f(U.uSize, W, H); gl.uniform2f(U.uStretch, 1, 1); gl.uniform2f(U.uSkew, 0, 0); gl.uniform2f(U.uPivot, 0, 0);
+    gl.uniform1i(U.uMap, 0);
     for (const n of ['uMirror', 'uMask', 'uMirrorSide', 'uShadowDrop', 'uCopyBg', 'uWipe', 'uCubeVertical']) gl.uniform1i(U[n], 0);
     for (const n of ['uRotX', 'uRotY', 'uBlur', 'uGlow', 'uFlash', 'uHue', 'uSharp', 'uVig', 'uInvert', 'uTurn', 'uTip', 'uPixel', 'uSwirl', 'uBulge', 'uWave', 'uSlices', 'uTiles', 'uLens', 'uRipple', 'uGlitch', 'uGradient', 'uLevels', 'uFrost', 'uRatio', 'uCube', 'uCurl', 'uShadow', 'uDispBelow', 'uPolarAngle', 'uPolarInset']) gl.uniform1f(U[n], 0);
     for (const n of ['uBright', 'uContrast', 'uSat']) gl.uniform1f(U[n], 1);
@@ -267,25 +275,38 @@ export function createRenderer(canvas) {
   }
 
   /** source(layer) returns {image, width, height} for video/image/text layers, or null. */
-  function render(T, scale, source, doc = project) {
+  /** Fills the frame before any layer: the project's colour, or a checkerboard that stands for "nothing there". */
+  function clearTo(color) {
+    const fill = v => { gl.clearColor(v[0], v[1], v[2], 1); gl.clear(gl.COLOR_BUFFER_BIT); };
+    if (color !== 'transparent') return fill([1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255));
+    fill([0.16, 0.16, 0.18]);
+    const cell = Math.max(4, Math.round(Math.min(W, H) / 24));
+    gl.enable(gl.SCISSOR_TEST);
+    for (let y = 0; y * cell < H; y++) for (let x = y % 2; x * cell < W; x += 2) { gl.scissor(x * cell, y * cell, cell, cell); fill([0.26, 0.26, 0.29]); }
+    gl.disable(gl.SCISSOR_TEST);
+  }
+
+  /** backdrop overrides the project's background colour (the transparent export uses it). */
+  function render(T, scale, source, doc = project, backdrop = doc.background ?? '#000000') {
     const w = Math.round((doc.width * scale) / 2) * 2, h = Math.round((doc.height * scale) / 2) * 2;
     resize(w, h);
     gl.viewport(0, 0, W, H);
     let front = 0;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, targets[0].fb); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, targets[0].fb); clearTo(backdrop);
     for (const layer of doc.layers) {
       if (!activeAt(layer, T) || layer.type === 'audio' || layer.type === 'null') continue;
       const adjust = layer.type === 'adjust';
       let size = [W, H];
       gl.activeTexture(gl.TEXTURE0);
+      let barred = false;
       if (adjust) gl.bindTexture(gl.TEXTURE_2D, targets[front].tex);
       else {
         const src = source(layer); if (!src) continue;
         gl.bindTexture(gl.TEXTURE_2D, layerTex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src.image);
-        const rx = W / src.width, ry = H / src.height;
-        const k = layer.type === 'text' || layer.type === 'shape' ? scale : layer.fit === 'contain' ? Math.min(rx, ry) : Math.max(rx, ry);
-        size = layer.fit === 'stretch' && (layer.type === 'video' || layer.type === 'image') ? [W, H] : [src.width * k, src.height * k];
+        size = baseSize(layer, src, W, H, scale);
+        // a picture that leaves part of the canvas empty stays that way, instead of being mirrored into the gap
+        barred = (layer.fit === 'natural' || layer.fit === 'contain') && (size[0] < W - 1 || size[1] < H - 1);
       }
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, targets[front].tex);
       const look = evaluate(layer, T, true), now = follow(evaluate(layer, T, false), layer, T, doc);
@@ -304,7 +325,7 @@ export function createRenderer(canvas) {
       }
       gl.uniform4fv(U['uXf[0]'], xf);
       gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uBase, 1); gl.uniform1i(U.uN, n);
-      gl.uniform1i(U.uMirror, layer.edge === 'mirror' && !look.turn && !look.tip && !look.rotX && !look.rotY && !look.cube && !look.curl && !look.shadow ? 1 : 0); gl.uniform1i(U.uTileMirror, look.tileMirror); gl.uniform1i(U.uMask, look.mask); gl.uniform1i(U.uMirrorSide, look.mirrorSide);
+      gl.uniform1i(U.uMirror, layer.edge === 'mirror' && !barred && !look.turn && !look.tip && !look.rotX && !look.rotY && !look.cube && !look.curl && !look.shadow ? 1 : 0); gl.uniform1i(U.uTileMirror, look.tileMirror); gl.uniform1i(U.uMask, look.mask); gl.uniform1i(U.uMirrorSide, look.mirrorSide);
       const dir = look.mask === 3 ? 1 : scale; // a split mask stores a direction, not a size
       gl.uniform4f(U.uMaskBox, look.maskX * scale, look.maskY * scale, look.maskW * dir, look.maskH * dir); gl.uniform1i(U.uFlip, adjust ? 1 : 0);
       gl.uniform2f(U.uStretch, Math.max(0.01, now.wide), Math.max(0.01, now.tall)); gl.uniform2f(U.uSkew, now.skewX, now.skewY); gl.uniform2f(U.uPivot, now.pivotX * scale, now.pivotY * scale);
@@ -315,10 +336,11 @@ export function createRenderer(canvas) {
       gl.uniform1f(U.uWipeDir, look.wipeDir); gl.uniform1f(U.uWipeCount, look.wipeCount); gl.uniform1f(U.uPolarAngle, look.polarAngle); gl.uniform1f(U.uPolarInset, look.polarInset * scale);
       gl.uniform1i(U.uWipe, look.wipe); gl.uniform1i(U.uCubeVertical, look.cubeVertical); gl.uniform2f(U.uShadowVec, look.shadowX * scale, look.shadowY * scale);
       for (const [name, v] of Object.entries({ uProgress: look.progress, uWipeAngle: look.wipeAngle, uWipeFeather: look.wipe === 1 ? look.wipeFeather * scale : look.wipeFeather, uCube: look.cube, uCurl: look.curl, uCurlAngle: look.curlAngle, uCurlR: look.curlRadius * scale, uShadow: look.shadow, uShadowFade: look.shadowFade })) gl.uniform1f(U[name], v);
-      gl.uniform2f(U.uDisp, look.dispX * scale, look.dispY * scale); gl.uniform1f(U.uDispBelow, look.dispBelow);
+      gl.uniform2f(U.uDisp, look.dispX * scale, look.dispY * scale); gl.uniform1i(U.uMap, look.map); gl.uniform1i(U.uMapEdges, look.mapEdges); gl.uniform3fv(U.uMapA, look.mapA); gl.uniform3fv(U.uMapB, look.mapB);
+      gl.uniform2f(U.uMapCentre, look.centerX * scale, look.centerY * scale); gl.uniform1f(U.uMapCenter, look.mapCenter); gl.uniform1f(U.uMapInvert, look.mapInvert);
       gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uSize, size[0], size[1]); gl.uniform2f(U.uRgb, look.rgbX * scale, look.rgbY * scale);
       for (const [name, v] of Object.entries({ uOpacity: now.opacity, uBlur: look.blur * scale, uGlow: look.glow, uGlowR: look.glowRadius * scale, uThr: look.threshold, uFlash: look.flash, uBright: look.bright, uContrast: look.contrast, uSat: look.sat, uHue: look.hue, uSharp: look.sharpen, uVig: look.vignette, uInvert: look.invert, uTurn: look.turn, uTip: look.tip, uDepth: look.depth * scale, uPixel: look.pixel * scale, uSwirl: look.swirl, uSwirlR: look.swirlR * scale, uBulge: look.bulge, uBulgeR: look.bulgeR * scale, uWave: look.wave * scale, uWaveLen: look.waveLength * scale, uWavePhase: look.wavePhase, uSlices: look.slices, uSliceSpin: look.sliceSpin, uFeather: look.feather * scale, uMaskInvert: look.maskInvert, uTiles: look.tiles, uLens: look.lens, uRipple: look.ripple * scale, uRippleLen: look.rippleLength * scale, uRipplePhase: look.ripplePhase, uGlitch: look.glitch * scale, uSeed: look.glitchSeed })) gl.uniform1f(U[name], v);
-      const solo = look.filters.length > 0 && !look.dispBelow && !(layer.blend === 'Mask' || layer.blend === 'Exclude');
+      const solo = look.filters.length > 0 && !look.map && !(layer.blend === 'Mask' || layer.blend === 'Exclude');
       gl.uniform1i(U.uSolo, solo ? 1 : 0);
       if (!solo) {
         front ^= 1;
@@ -352,5 +374,21 @@ export function createRenderer(canvas) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   const readPixels = buf => gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
-  return { render, readPixels, canvas };
+  /**
+   * How far a layer reaches from its own position, in project pixels, with its current size, stretch, skew,
+   * rotation and pivot. Used to snap a dragged layer to "just off screen". src is its picture.
+   */
+  function extent(layer, T, src) {
+    if (!src) return null;
+    const doc = project, now = follow(evaluate(layer, T, false), layer, T, doc);
+    const size = baseSize(layer, src, doc.width, doc.height, 1), cos = Math.cos(now.rot), sin = Math.sin(now.rot);
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+      const qx = (i * size[0]) / 2 - now.pivotX, qy = (j * size[1]) / 2 - now.pivotY;
+      const x = (qx + now.skewX * qy) * now.scale * now.wide * Math.cos(now.rotY), y = (qy + now.skewY * qx) * now.scale * now.tall * Math.cos(now.rotX);
+      return [now.pivotX + cos * x - sin * y, now.pivotY + sin * x + cos * y];
+    });
+    const xs = corners.map(c => c[0]), ys = corners.map(c => c[1]);
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+  }
+  return { render, readPixels, extent, canvas };
 }

@@ -1,0 +1,25 @@
+// Copy a layer in one project, paste it into another, empty one.
+import puppeteer from 'puppeteer-core';
+import path from 'node:path';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], protocolTimeout: 90000 });
+const page = await browser.newPage(); await page.evaluateOnNewDocument(() => localStorage.setItem('gojo-motion-seen-controls', '1'));
+const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
+const wait = ms => new Promise(r => setTimeout(r, ms)), g = (f, a) => page.evaluate(f, a);
+const press = t => g(t => [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(t)).click(), t);
+await page.setViewport({ width: 1366, height: 800 });
+await page.goto('file://' + path.resolve('dist/GojoMotion.html')); await wait(900);
+await press('+ New project'); await wait(300);
+await (await page.$('#import')).uploadFile('test/clip.mp4'); await wait(1200);
+const state = () => g(() => `${window.gojo.project.name}: ${JSON.stringify(window.gojo.project.layers.map(l => l.name))}`);
+await page.click('.clip', { button: 'right' }); await wait(200); await press('Copy layer'); await wait(1500);
+await press('‹ Projects'); await wait(800); await press('+ New project'); await wait(600);
+console.log('empty project:', await state());
+await press('+ Add'); await wait(200); await press('Paste copied layer'); await wait(1200);
+console.log('after + Add > Paste:', await state());
+await page.keyboard.down('Control'); await page.keyboard.press('v'); await page.keyboard.up('Control'); await wait(500);
+console.log('after Ctrl+V:', await state());
+await wait(1500); await page.reload(); await wait(1500);
+await g(() => document.querySelector('.project .thumb').click()); await wait(1800);
+console.log('reopened after restart:', await state(), 'picture shows:', await g(() => { const c = document.createElement('canvas'); c.width = c.height = 32; const k = c.getContext('2d'); k.drawImage(document.getElementById('view'), 0, 0, 32, 32); return [...k.getImageData(0, 0, 32, 32).data].some((v, i) => i % 4 < 3 && v > 100); }));
+console.log('errors:', errors);
+await browser.close();

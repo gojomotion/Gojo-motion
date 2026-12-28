@@ -1,6 +1,6 @@
 // Project data model and keyframes. Pure data, no DOM.
 export const uid = () => Math.random().toString(36).slice(2, 9);
-export const project = { name: 'New project', width: 1080, height: 1920, bpm: 120, beatOffset: 0, markers: [], fonts: {}, layers: [] }; // layers[0] is the bottom layer
+export const project = { name: 'New project', width: 1080, height: 1080, bpm: 120, beatOffset: 0, markers: [], fonts: {}, background: '#000000', layers: [] }; // layers[0] is the bottom layer
 export const assets = new Map(); // id -> {id, kind, file, url, duration, width, height, image?, audioBuffer?}
 export const state = { time: 0, playing: false, selected: null, zoom: 60 };
 
@@ -14,13 +14,13 @@ export const EASES = {
   hold: () => 0,
 };
 /** Presets that are plain cubic beziers [x1, y1, x2, y2]; dragging a handle in the graph makes a custom one. */
-export const BEZIERS = { linear: [0.33, 0.33, 0.67, 0.67], 'ease in': [0.32, 0, 0.67, 0], 'ease out': [0.33, 1, 0.68, 1], smooth: [0.65, 0, 0.35, 1], overshoot: [0.34, 1.56, 0.64, 1] };
+export const BEZIERS = { linear: [0.25, 0.25, 0.75, 0.75], 'ease in': [0.32, 0, 0.67, 0], 'ease out': [0.33, 1, 0.68, 1], smooth: [0.65, 0, 0.35, 1], overshoot: [0.34, 1.56, 0.64, 1] };
 function bezier([x1, y1, x2, y2]) {
   const axis = (a, b, u) => 3 * (1 - u) * (1 - u) * u * a + 3 * (1 - u) * u * u * b + u * u * u;
   return t => { let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (axis(x1, x2, m) < t) lo = m; else hi = m; } return axis(y1, y2, (lo + hi) / 2); };
 }
-/** One-tap curves in the graph. The plain "ease" ones are the gentle standard curves; the cubic ones hit harder. */
-export const CURVES = { linear: [0.33, 0.33, 0.67, 0.67], 'ease in': [0.42, 0, 1, 1], 'ease out': [0, 0, 0.58, 1], 'ease in-out': [0.42, 0, 0.58, 1], 'cubic in': [0.32, 0, 0.67, 0], 'cubic out': [0.33, 1, 0.68, 1] };
+/** The ready-made curves, matched to the handle positions on Alight Motion's four preset buttons (from a screen recording). */
+export const CURVES = { linear: [0.25, 0.25, 0.75, 0.75], 'ease in': [0.42, 0, 1, 1], 'ease out': [0, 0, 0.58, 1], 'ease in-out': [0.42, 0, 0.58, 1] };
 export const curveName = e => Object.keys(CURVES).find(n => String(CURVES[n]) === String(e));
 /** Names shown for presets; the stored names stay the same so old projects still open. */
 export const EASE_NAMES = { 'ease in': 'cubic in', 'ease out': 'cubic out', smooth: 'cubic in-out' };
@@ -80,9 +80,9 @@ export function complete(doc) {
   return doc;
 }
 export function newLayer(type, extra = {}) {
-  return { id: uid(), type, name: type, start: 0, dur: 3, inPoint: 0, volume: 1, hidden: false, fit: 'cover',
+  return { id: uid(), type, name: type, start: 0, dur: 3, inPoint: 0, volume: 1, hidden: false, fit: 'natural',   // own size; Fit / Fill / Stretch are chosen by the user
     edge: type === 'video' || type === 'adjust' ? 'mirror' : 'none',
     props: Object.fromEntries(TRANSFORM.map(p => [p.key, p.def])), effects: [], ...extra };
 }
 export const projectEnd = () => Math.max(0, ...project.layers.map(l => l.start + l.dur));
-export const activeAt = (l, T) => !l.hidden && T >= l.start && T < l.start + l.dur - 1e-6;
+export const activeAt = (l, T) => !l.hidden && T >= l.start - 1e-6 && T < l.start + l.dur - 1e-6;

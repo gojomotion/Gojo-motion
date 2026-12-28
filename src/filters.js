@@ -116,4 +116,52 @@ add(T_, 'rippleIn', 'Ripple In', [PROGRESS(0.6), P('strength', 'Strength', 0, 20
 add(T_, 'stretchIn', 'Stretch In', [PROGRESS(0.4)], 'float k=1.0-a/100.0; vec2 p=uv-uCentre; p.x/=1.0+k*3.0; p.y*=1.0+k*1.5; return M(uCentre+p);');
 add(T_, 'blurIn', 'Blur In', [PROGRESS()], 'float r=(1.0-a/100.0)*90.0*uScale; vec4 s=vec4(0.0); for(int i=0;i<48;i++){ float k=sqrt((float(i)+0.5)/48.0)*r, g=float(i)*2.39996; s+=pre(uv+vec2(cos(g),sin(g))*k/uRes); } return un(s/48.0);');
 
+// ---- more colour ----
+tone('hueCycle', 'Hue Cycle', [P('speed', 'Turns per second', 0, 4, 0.5, 0.1), P('start', 'Start hue', 0, 360, 60)], 'float h=radians(b+a*360.0*t); vec3 k=vec3(0.57735); col=col*cos(h)+cross(k,col)*sin(h)+k*dot(k,col)*(1.0-cos(h));');
+tone('shadowsHighlights', 'Shadows & Highlights', [P('shadows', 'Shadows', -100, 100, 45), P('highlights', 'Highlights', -100, 100, -30)], 'float l=lum(col); col+=a/200.0*(1.0-smoothstep(0.0,0.6,l))+b/200.0*smoothstep(0.4,1.0,l);');
+tone('isolate', 'Keep One Color', [C('color', 'Color to keep', '#e02020'), P('range', 'Range', 1, 100, 45)], 'vec3 n1=col-lum(col), n2=c1-lum(c1); float like=dot(normalize(n1+1e-4), normalize(n2+1e-4)); float keep=smoothstep(1.0-a/100.0, 1.0-a/200.0, like)*smoothstep(0.04,0.15,length(n1)); col=mix(vec3(lum(col)), col, keep);');
+tone('crossProcess', 'Cross Process', [AMOUNT(80)], 'vec3 x=vec3(smoothstep(0.0,1.0,col.r), smoothstep(-0.1,1.1,col.g), col.b*0.7+0.15); col=mix(col,x,a/100.0);');
+tone('colorStrobe', 'Color Strobe', [P('rate', 'Flashes per second', 1, 30, 8), AMOUNT()], 'if(fract(t*a)<0.5) col=mix(col, 1.0-col, b/100.0);');
+add('Color & Light', 'dreamGlow', 'Dream Glow', [P('radius', 'Radius', 2, 80, 26), AMOUNT(70)],
+  'vec4 s=T(uv); vec3 g=vec3(0.0); for(int i=0;i<48;i++){ float r=sqrt((float(i)+0.5)/48.0)*a*uScale, h=float(i)*2.39996; g+=M(uv+vec2(cos(h),sin(h))*r/uRes).rgb; } g/=48.0; vec3 col=1.0-(1.0-s.rgb)*(1.0-g*b/100.0); return vec4(col, s.a);');
+add('Color & Light', 'letterbox', 'Cinema Bars', [P('size', 'Bar height %', 0, 45, 12), C('color', 'Color', '#000000')], 'if(min(uv.y,1.0-uv.y)<a/100.0) return vec4(c1, 1.0); return T(uv);');
+
+// ---- keying ----
+const matte = 'Matte & Mask';
+add(matte, 'chromaKey', 'Chroma Key', [C('color', 'Key color', '#00ff00'), P('range', 'Range', 0, 100, 40), P('soft', 'Softness', 0, 100, 12), P('spill', 'Spill removal %', 0, 100, 60)],
+  'vec4 s=T(uv); mat3 y=mat3(0.299,-0.169,0.5, 0.587,-0.331,-0.419, 0.114,0.5,-0.081); float d0=distance((y*s.rgb).yz, (y*c1).yz); float k=smoothstep(b/200.0, b/200.0+c/200.0+0.001, d0); vec3 col=mix(mix(s.rgb, vec3(lum(s.rgb)), (1.0-smoothstep(b/200.0, b/200.0+0.35, d0))*d/100.0), s.rgb, 0.0); return vec4(col, s.a*k);');
+add(matte, 'lumaKey', 'Luma Key', [P('level', 'Level', 0, 100, 30), P('soft', 'Softness', 0, 50, 8), P('bright', 'Remove bright (0/1)', 0, 1, 0)],
+  'vec4 s=T(uv); float k=smoothstep(a/100.0-b/100.0, a/100.0+b/100.0+0.001, lum(s.rgb)); if(c>0.5) k=1.0-k; return vec4(s.rgb, s.a*k);');
+
+// ---- more distortion ----
+add(warp, 'waterRipple', 'Water Ripple', [P('amount', 'Height', 0, 80, 18), P('length', 'Wave length', 20, 500, 110), P('speed', 'Speed', 0, 8, 2, 0.1)],
+  'vec2 q=(uv-uCentre)*uRes; float r=length(q); vec2 dir=q/max(r,1.0); return T(uv+dir*sin(r/(b*uScale)*6.2832-t*c*6.2832)*a*uScale/uRes);');
+add(warp, 'flagWave', 'Flag Wave', [P('amount', 'Amount', 0, 200, 45), P('speed', 'Speed', 0, 6, 1.5, 0.1), P('waves', 'Waves', 0.5, 6, 1.5, 0.1)],
+  'float ph=uv.x*c*6.2832-t*b*6.2832; float k=uv.x; vec4 s=T(uv+vec2(0.0, sin(ph)*k*a*uScale/uRes.y)); return vec4(s.rgb*(1.0+cos(ph)*k*a/500.0), s.a);');
+add(warp, 'jelly', 'Jelly', [P('amount', 'Amount %', 0, 60, 14), P('speed', 'Speed', 0, 8, 2.5, 0.1)],
+  'vec2 q=uv-uCentre; float w=sin(t*b*6.2832)*a/100.0; q*=vec2(1.0/(1.0+w), 1.0/(1.0-w)); return T(uCentre+q);');
+add(warp, 'tunnel', 'Tunnel', [P('speed', 'Speed', -3, 3, 0.5, 0.1), P('depth', 'Depth', 0.05, 1, 0.3, 0.01)],
+  'vec2 q=(uv-uCentre)*uRes/min(uRes.x,uRes.y); float r=max(length(q),0.001), h=atan(q.y,q.x); return M(vec2(h/3.14159, b/r+t*a));');
+add(warp, 'foldMirror', 'Fold Mirror', [P('angle', 'Fold angle', 0, 360, 45)],
+  'vec2 n=vec2(cos(radians(a)), sin(radians(a))), q=(uv-uCentre)*uRes; float d0=dot(q,n); if(d0>0.0) q-=2.0*d0*n; return M(uCentre+q/uRes);');
+add(warp, 'shatter', 'Shatter', [P('amount', 'Scatter', 0, 400, 60), P('size', 'Piece size', 20, 300, 90)],
+  'vec2 g=uv*uRes/(b*uScale), id=floor(g); vec2 j=(vec2(hash(id), hash(id+17.0))-0.5)*2.0*a*uScale/uRes; return T(uv+j);');
+
+// ---- more blur and drawing ----
+add(blurs, 'bokehBlur', 'Lens Blur', [P('radius', 'Radius', 0, 100, 24), P('boost', 'Highlight boost', 0, 100, 40)],
+  'vec4 g=vec4(0.0); float w=0.0; for(int i=0;i<72;i++){ float r=sqrt((float(i)+0.5)/72.0)*a*uScale, h=float(i)*2.39996; vec4 s=pre(uv+vec2(cos(h),sin(h))*r/uRes); float k=1.0+b/10.0*pow(lum(s.rgb),6.0); g+=s*k; w+=k; } return un(g/w);');
+add(blurs, 'motionTrail', 'Echo Trail', [P('length', 'Length', 0, 600, 140), P('angle', 'Angle', 0, 360, 180), P('copies', 'Copies', 2, 12, 5)],
+  'vec4 top=T(uv); vec2 dir=vec2(cos(radians(b)), sin(radians(b)))*a*uScale/uRes; for(float i=1.0;i<=c;i+=1.0){ vec4 s=T(uv-dir*i/c); float k=s.a*(1.0-i/(c+1.0)); top=vec4(mix(s.rgb, top.rgb, top.a/max(top.a+k*(1.0-top.a),0.001)), top.a+k*(1.0-top.a)); } return top;');
+tone('pixelArt', 'Pixel Art', [P('size', 'Pixel size', 4, 80, 16), P('levels', 'Color levels', 2, 12, 5)], 'float g=a*uScale; vec3 q=M((floor(uv*uRes/g)+0.5)*g/uRes).rgb; col=floor(q*(b-1.0)+0.5)/(b-1.0);', edge);
+tone('comicDots', 'Comic Dots', [P('size', 'Dot spacing', 6, 60, 14), P('levels', 'Color levels', 2, 8, 4)], 'float g=a*uScale; vec2 p=rot(uv*uRes,0.3); float dt=length(fract(p/g)-0.5); col=floor(col*b+0.5)/b; col*=1.0-0.35*step(dt, (1.0-lum(col))*0.55); col*=1.0-smoothstep(0.35,1.0,sobel(uv, max(1.0,2.0*uScale)));', edge);
+tone('ledScreen', 'LED Screen', [P('size', 'Cell size', 6, 60, 14)], 'float g=a*uScale; vec3 q=M((floor(uv*uRes/g)+0.5)*g/uRes).rgb; float dt=length(fract(uv*uRes/g)-0.5); col=q*1.35*(1.0-smoothstep(0.35,0.5,dt));', edge);
+reveal('irisStar', 'Iris Star', 'vec2 q=(uv-uCentre)*uRes; float h=atan(q.y,q.x)+1.5708; float m=0.62+0.38*cos(5.0*h); k=step(length(q)/m, p*length(uRes)*1.3);');
+reveal('irisHeart', 'Iris Heart', 'vec2 q=(uv-uCentre)*uRes/(p*p*length(uRes)*1.9+0.001); q.y=-q.y+0.15; float x2=q.x*q.x, y2=q.y*q.y, v=x2+y2-0.25; k=step(v*v*v-x2*y2*q.y*0.5, 0.0);');
+reveal('waveWipe', 'Wave Wipe', 'float e=uv.x+sin(uv.y*b*6.2832)*0.06; k=step(e, p*1.14-0.07);', [P('waves', 'Waves', 1, 12, 3)]);
+reveal('spiralWipe', 'Spiral Wipe', 'vec2 q=(uv-uCentre)*uRes; float r=length(q)/(length(uRes)*0.5), h=fract(atan(q.y,q.x)/6.2832+0.5); k=step((floor(r*b*1.4-h)+h+1.0)/(b*1.4+1.0), p);', [P('turns', 'Turns', 1, 10, 4)]);
+reveal('zigzagWipe', 'Zigzag Wipe', 'float z=abs(fract(uv.x*b)-0.5)*2.0; k=step(uv.y+z*0.12, p*1.13);', [P('teeth', 'Teeth', 2, 30, 8)]);
+reveal('gridGrow', 'Squares Grow', 'vec2 g=uv*uRes/(uRes.x/b), q=abs(fract(g)-0.5)*2.0; float delay=(uv.x+uv.y)*0.5; k=step(max(q.x,q.y), clamp(p*2.0-delay, 0.0, 1.0));', [P('count', 'Squares across', 2, 30, 6)]);
+reveal('dotsGrow', 'Dots Grow', 'vec2 g=uv*uRes/(uRes.x/b); k=step(length(fract(g)-0.5), p*0.71);', [P('count', 'Dots across', 2, 40, 10)]);
+reveal('curtain', 'Curtain Drop', 'float i=floor(uv.x*b); float lag=hash(vec2(i,3.0))*0.4; k=step(uv.y, clamp((p-lag)/0.6, 0.0, 1.0));', [P('strips', 'Strips', 2, 60, 12)]);
+
 export const FILTERS = list;

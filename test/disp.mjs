@@ -1,0 +1,24 @@
+// Displacement and polar displacement: the layer carrying the effect is only the map; what is behind it moves.
+import puppeteer from 'puppeteer-core';
+import path from 'node:path';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], protocolTimeout: 90000 });
+const page = await browser.newPage(); await page.evaluateOnNewDocument(() => localStorage.setItem('gojo-motion-seen-controls', '1'));
+const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text().slice(0, 500)));
+const wait = ms => new Promise(r => setTimeout(r, ms)), g = (f, a) => page.evaluate(f, a);
+const press = t => g(t => [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(t)).click(), t);
+await page.setViewport({ width: 1100, height: 700 });
+await page.goto('file://' + path.resolve('dist/GojoMotion.html')); await wait(900);
+await press('+ New project'); await wait(300);
+await (await page.$('#import')).uploadFile('src/assets/gojo.jpg'); await wait(1000);
+await press('+ Add'); await press('Shape'); await wait(400);
+await g(() => { const x = window.gojo, [pic, s] = x.project.layers; pic.fit = 'cover'; Object.assign(s, { shape: 'rectangle', w: 1080, h: 1080, fill: 'radial', color: '#000000', color2: '#ffffff' }); x.state.selected = s.id; x.app.refresh(); document.querySelector('[data-tool=effects]')?.click(); });
+const add = async name => { await press('+ Add effect'); await page.$eval('#library input[type=search]', (i, n) => { i.value = n; i.oninput({ target: i }); }, name); await wait(300); await g(n => [...document.querySelectorAll('#library .card')].find(c => c.querySelector('span').textContent === n).click(), name); await wait(600); };
+await add('Polar Displacement Map');
+console.log('polar settings:', await g(() => [...document.querySelectorAll('.fx .prop > span')].map(x => x.textContent)));
+await page.screenshot({ path: 'test/out/disp-1.png' });
+await g(() => { const l = window.gojo.project.layers[1]; l.effects = []; window.gojo.app.refresh(); }); await add('Displacement Map');
+await g(() => { const p = window.gojo.project.layers[1].effects[0].params; p.x = 200; p.y = 0; window.gojo.app.refresh(); }); await wait(600);
+console.log('displacement settings:', await g(() => [...document.querySelectorAll('.fx .prop > span')].map(x => x.textContent)));
+await page.screenshot({ path: 'test/out/disp-2.png' });
+console.log('errors:', errors.slice(0, 3));
+await browser.close();

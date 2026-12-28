@@ -4,13 +4,13 @@ import { showHome, homeOpen } from './home.js';
 import { freezeFrame } from './freeze.js';
 import { toggleMarker, nextMarker, previousMarker, detectBeats, audioOf } from './markers.js';
 import { shapeSource } from './shapes.js';
-import { importFile, elementFor, textSource, sizeFrom, audioCtx, onFontReady } from './media.js';
+import { importFile, elementFor, textSource, audioCtx, onFontReady } from './media.js';
 import { createRenderer } from './renderer.js';
 import { exportVideo, imageSource, outputSize, hdrCodec } from './export.js';
 import { drawInspector, syncInspector, selected, h } from './inspector.js';
 import { editingPivot } from './transform.js';
-import { popup, layerMenu, copyEffects, pasteEffects, hasEffects } from './menu.js';
-import { snapCentre, hideGuides } from './guides.js';
+import { popup, layerMenu, copyEffects, pasteEffects, hasEffects, hasLayer, copyLayer, pasteLayer } from './menu.js';
+import { snapPosition, hideGuides } from './guides.js';
 import { showControls, firstLaunch } from './help.js';
 import { parentSpace, toWorld, removeLayers } from './layers.js';
 import { drawTimeline, drawPlayhead, bindScrub } from './timeline.js';
@@ -71,6 +71,7 @@ function tick(now) {
 const history = [], future = []; // undo and redo, as saved copies of the project
 const app = {
   redraw: () => (dirty = true),
+  extent: l => (l.type === 'null' || l.type === 'adjust' ? null : renderer.extent(l, state.time, source(l))),
   refresh() { drawTimeline(app); drawInspector($('inspector'), app); $('empty').hidden = project.layers.length > 0; $('undo').disabled = !history.length; $('redo').disabled = !future.length; const l = selected(); $('keyAll').hidden = !l; $('extract').hidden = !(l?.type === 'video' && assets.get(l.assetId)?.audioBuffer); dirty = true; },
   snapshot() { history.push(JSON.stringify(project)); if (history.length > 60) history.shift(); future.length = 0; $('undo').disabled = false; $('redo').disabled = true; },
   undo() { const s = history.pop(); if (s) { future.push(JSON.stringify(project)); Object.assign(project, JSON.parse(s)); app.refresh(); } },
@@ -94,8 +95,6 @@ async function addFiles(files) {
     if (/\.gojo$/i.test(file.name)) { await openFile(file); continue; }
     try {
       const a = await importFile(file);
-      const firstVisual = a.kind !== 'audio' && !project.layers.some(l => l.type === 'video' || l.type === 'image');
-      if (firstVisual) sizeFrom(a);
       const end = Math.max(0, ...project.layers.filter(l => l.type === 'video').map(l => l.start + l.dur));
       const layer = newLayer(a.kind, { assetId: a.id, name: a.name, dur: a.kind === 'image' ? Math.max(3, projectEnd()) : a.duration, start: a.kind === 'video' ? end : 0 });
       if (a.kind === 'audio' && a.audioBuffer) layer.beats = detectBeats(a.audioBuffer); // music gets its beats marked right away
@@ -150,7 +149,8 @@ onFontReady(() => (dirty = true));
 app.hasEffects = hasEffects; app.copyEffects = l => copyEffects(app, l); app.pasteEffects = l => pasteEffects(app, l);
 const press = id => () => $(id).click();
 const under$ = b => { const r = b.getBoundingClientRect(); return [r.left, r.bottom + 4]; };
-$('addMenu').onclick = () => popup([['Video, photo or music', press('import')], ['Text', press('addText')], ['Shape', press('addShape')], ['Effects layer', press('addAdjust')], ['Null object', press('addNull')]], ...under$($('addMenu')));
+$('tl').oncontextmenu = e => { if (!hasLayer() || e.target.closest('.clip, .lane, .key')) return; e.preventDefault(); popup([['Paste copied layer', () => pasteLayer(app)]], e.clientX, e.clientY); };
+$('addMenu').onclick = () => popup([hasLayer() && ['Paste copied layer', () => pasteLayer(app)], ['Video, photo or music', press('import')], ['Text', press('addText')], ['Shape', press('addShape')], ['Effects layer', press('addAdjust')], ['Null object', press('addNull')]], ...under$($('addMenu')));
 $('moreMenu').onclick = () => {
   const l = selected();
   popup([['Find beats', press('beats')], ['Freeze frame', press('freeze')], l && ['Delete clip', press('del')],
@@ -173,11 +173,13 @@ const shiftKeys = (l, by) => [l.volume, ...Object.values(l.props), ...l.effects.
 /** side 'start' removes what is before the playhead, 'end' what is after it. */
 app.trim = side => {
   const l = selected();
-  if (!under(l)) return toast('Put the playhead inside the selected clip first.');
-  const at = state.time - l.start;
+  if (!l) return;
+  const at = state.time - l.start, asset = assets.get(l.assetId), timed = asset && asset.kind !== 'image';
+  // Inside the clip this cuts. Past an end it stretches the clip out to the playhead, as far as the footage goes.
+  if (!under(l) && !(side === 'end' ? at > l.dur : at < 0)) return toast('Move the playhead off this edge first.');
   app.pause(); app.snapshot();
-  if (side === 'end') l.dur = at;
-  else { shiftKeys(l, at); l.start = state.time; l.inPoint += at; l.dur -= at; }
+  if (side === 'end') l.dur = timed ? Math.min(at, asset.duration - l.inPoint) : at;
+  else { const by = timed ? Math.max(at, -l.inPoint) : at; shiftKeys(l, by); l.start += by; if (timed) l.inPoint += by; l.dur -= by; }
   app.refresh();
 };
 $('split').onclick = () => {
@@ -196,6 +198,8 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); document.activeElement?.blur(); $('play').click(); }
   else if (e.key === 'Delete' || e.key === 'Backspace') $('del').click();
   else if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveProject(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'c') { const l = selected(); if (l) copyLayer(app, l); }
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'v') pasteLayer(app);
   else if (e.key === 's' || (e.key === 'c' && !e.ctrlKey && !e.metaKey)) $('split').click();
   else if (e.key === 'k') $('keyAll').click();
   else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Z')) app.redo();
@@ -235,7 +239,7 @@ function startMove(e) {
     if (!moved) { if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 3) return; moved = true; app.snapshot(); }
     const space = parentSpace(l, state.time), dx = (ev.clientX - from.x) * k / (space.scale || 1), dy = (ev.clientY - from.y) * k / (space.scale || 1), cos = Math.cos(space.rot), sin = Math.sin(space.rot);
     let x = Math.round(from.px + cos * dx + sin * dy), y = Math.round(from.py - sin * dx + cos * dy);
-    if (!l.parent) [x, y] = snapCentre(x, y, k);
+    if (!l.parent) [x, y] = snapPosition(x, y, k, app.extent(l));
     setValue(l.props, 'x', t, x); setValue(l.props, 'y', t, y); dirty = true;
   };
   el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; hideGuides(); if (moved) app.refresh(); };
@@ -307,14 +311,20 @@ $('settingsBtn').onclick = () => {
   const bpm = h('input', { type: 'number', min: 30, max: 300, step: 0.1, value: project.bpm });
   const off = h('input', { type: 'number', step: 0.01, value: project.beatOffset });
   const size = pick(`${project.width}x${project.height}`, [...new Set([`${project.width}x${project.height}`, '1080x1920', '1920x1080', '1080x1080', '1080x1350'])].map(s => [s, s]));
+  const current = project.background ?? '#000000';
+  const PRESET_BG = [['#000000', 'Black'], ['transparent', 'Transparent'], ['#00ff00', 'Green'], ['#0000ff', 'Blue'], ['#ff0000', 'Red']];
+  const back = pick(PRESET_BG.some(([v]) => v === current) ? current : 'custom', [...PRESET_BG, ['custom', 'Custom color…']]);
+  const colour = h('input', { type: 'color', value: current === 'transparent' ? '#808080' : current, 'aria-label': 'Custom background color' });
+  const colourRow = field('Custom color', colour), showColour = () => (colourRow.style.display = back.value === 'custom' ? '' : 'none');
+  back.onchange = showColour; showColour();
   let taps = [];
   const tap = h('button', { onclick: () => { const n = performance.now(); if (n - (taps.at(-1) ?? 0) > 2000) taps = []; taps.push(n); if (taps.length > 2) bpm.value = (60000 / ((n - taps[0]) / (taps.length - 1))).toFixed(1); } }, 'Tap the beat');
-  modal.replaceChildren(h('h2', {}, 'Project'), h('p', {}, `Gojo Motion ${__VERSION__}`), field('Canvas size', size), field('Beat speed (BPM)', bpm), field('', tap),
+  modal.replaceChildren(h('h2', {}, 'Project'), h('p', {}, `Gojo Motion ${__VERSION__}`), field('Canvas size', size), field('Background', back), colourRow, field('Beat speed (BPM)', bpm), field('', tap),
     field('First beat at (s)', off), field('', h('button', { onclick: () => (off.value = state.time.toFixed(2)) }, 'Use playhead')),
     h('p', {}, 'Beat Shake, Zoom Pulse and Beat Flash follow these beats. Red ticks on the timeline mark them.'),
     h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Cancel'), h('button', { class: 'primary', onclick: () => {
       app.snapshot(); project.bpm = Math.min(300, Math.max(30, +bpm.value || 120)); project.beatOffset = +off.value || 0;
-      [project.width, project.height] = size.value.split('x').map(Number); modal.close(); app.refresh();
+      [project.width, project.height] = size.value.split('x').map(Number); project.background = back.value === 'custom' ? colour.value : back.value; modal.close(); app.refresh();
     } }, 'Save')));
   modal.showModal();
 };
@@ -327,7 +337,7 @@ $('exportBtn').onclick = () => {
   const quality = pick('high', [['standard', 'Standard'], ['high', 'High'], ['max', 'Max']]);
   const range = pick('sdr', [['sdr', 'Normal (plays everywhere)'], ['hdr', 'HDR (HLG)']]);
   const white = pick('0.9', [['0.75', 'Standard'], ['0.9', 'Bright'], ['1', 'Max bright']]);
-  const custom = h('input', { type: 'number', min: 1, max: 240, step: 1, value: 144, 'aria-label': 'Custom frame rate' });
+  const custom = h('input', { type: 'number', min: 0, max: 240, step: 10, value: 150, 'aria-label': 'Custom frame rate' });
   const customRow = field('Frames per second (1-240)', custom), rate = () => (fps.value === 'custom' ? Math.min(240, Math.max(1, Math.round(+custom.value) || 60)) : +fps.value);
   const whiteRow = field('HDR brightness', white), note = h('p', {}, '');
   const start = h('button', { class: 'primary' }, 'Export');
@@ -336,12 +346,15 @@ $('exportBtn').onclick = () => {
     const hdr = range.value === 'hdr'; whiteRow.style.display = hdr ? '' : 'none';
     const { width, height } = outputSize(+res.value), c = hdr && await hdrCodec(width, height, rate());
     const small = Math.min(width, height) < +res.value ? ' (your project is smaller than this, so it keeps its own size)' : '';
-    note.textContent = !hdr ? `${width}x${height} MP4${small}. Shakes and blur are rendered fresh for every frame.`
+    const see = project.background === 'transparent';
+    note.textContent = !hdr && see ? `${width}x${height} WebM with a transparent background${small}. MP4 cannot be transparent; editors open WebM, phone photo apps may not.`
+      : !hdr ? `${width}x${height} MP4${small}. Shakes and blur are rendered fresh for every frame.`
       : c ? `${width}x${height}, ${c.label}. The preview stays normal brightness; the HDR shows on an HDR screen.`
         : 'This browser cannot encode 10-bit HDR. Use Chrome or Edge on the PC, or export Normal.';
     start.disabled = !projectEnd() || (hdr && !c);
   };
-  range.onchange = fps.onchange = res.onchange = custom.onchange = update;
+  range.onchange = fps.onchange = res.onchange = update;
+  custom.onchange = () => { custom.value = rate(); update(); }; // never shows more than the 240 cap
   start.onclick = () => runExport({ fps: rate(), res: +res.value, quality: quality.value, hdr: range.value === 'hdr', white: +white.value });
   modal.replaceChildren(h('h2', {}, 'Export'), field('Frame rate', fps), customRow, field('Resolution', res), field('Quality', quality), field('Color', range), whiteRow, note,
     h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Cancel'), start));
@@ -366,7 +379,7 @@ function showResult(out) {
   if (resultUrl) URL.revokeObjectURL(resultUrl);
   resultUrl = URL.createObjectURL(out.blob);
   window.lastExport = out;
-  const name = `gojo-motion-${out.fps}fps.mp4`, file = new File([out.blob], name, { type: 'video/mp4' });
+  const name = `gojo-motion-${out.fps}fps.${out.blob.type === 'video/webm' ? 'webm' : 'mp4'}`, file = new File([out.blob], name, { type: out.blob.type });
   modal.replaceChildren(h('h2', {}, 'Done'), h('video', { src: resultUrl, controls: '', playsinline: '' }),
     h('p', {}, `${out.width}x${out.height}, ${out.fps} fps, ${out.codecLabel}, ${(out.blob.size / 1e6).toFixed(1)} MB`),
     h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Close'),
