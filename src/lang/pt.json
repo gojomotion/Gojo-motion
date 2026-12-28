@@ -232,5 +232,7 @@
  "null layer": "Camada nula",
  "adjust layer": "Camada de efeitos",
  "New home screen tools: Upscale quality, Interpolate frames and HDR method": "Novas ferramentas na tela inicial: Melhorar qualidade, Interpolar quadros e Método HDR",
- "Sharpen": "Nitidez"
+ "Sharpen": "Nitidez",
+ "Cubic out is now one of the ready-made curves": "Cubic out agora está entre as curvas prontas",
+ "Oscillate reworked to work like Alight Motion: Direction, Wave, Phase and smooth frequency ramps": "Oscillate refeito para funcionar como no Alight Motion: direção, onda, fase e rampas de frequência suaves"
 }

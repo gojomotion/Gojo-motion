@@ -7,6 +7,9 @@ on:
     paths: ['mac/**', 'android/**', '.github/workflows/packages.yml']
 permissions:
   contents: write
+concurrency:
+  group: packages
+  cancel-in-progress: true
 jobs:
   mac:
     runs-on: macos-15

@@ -230,5 +230,7 @@
  "null layer": "Capa nula",
  "adjust layer": "Capa de efectos",
  "New home screen tools: Upscale quality, Interpolate frames and HDR method": "Nuevas herramientas en inicio: Mejorar calidad, Interpolar fotogramas y Método HDR",
- "Sharpen": "Enfocar"
+ "Sharpen": "Enfocar",
+ "Cubic out is now one of the ready-made curves": "Cubic out ya está entre las curvas predeterminadas",
+ "Oscillate reworked to work like Alight Motion: Direction, Wave, Phase and smooth frequency ramps": "Oscillate rehecho para funcionar como en Alight Motion: dirección, onda, fase y rampas de frecuencia suaves"
 }

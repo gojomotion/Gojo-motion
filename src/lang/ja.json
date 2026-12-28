@@ -235,5 +235,7 @@
  "null layer": "ヌルレイヤー",
  "adjust layer": "効果レイヤー",
  "New home screen tools: Upscale quality, Interpolate frames and HDR method": "ホーム画面に新ツール：高画質化、フレーム補間、HDRメソッド",
- "Sharpen": "シャープ"
+ "Sharpen": "シャープ",
+ "Cubic out is now one of the ready-made curves": "cubic out がプリセットカーブに追加されました",
+ "Oscillate reworked to work like Alight Motion: Direction, Wave, Phase and smooth frequency ramps": "Oscillate を Alight Motion と同じ動きに作り直しました：方向、波形、位相、滑らかな周波数変化"
 }

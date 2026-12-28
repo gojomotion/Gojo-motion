@@ -2,7 +2,7 @@
 import { h } from './inspector.js';
 
 /** The version name people see. package.json keeps a numeric version for update checks. */
-export const RELEASE = 'Gojo Motion B1 (public beta)';
+export const RELEASE = 'Gojo Motion B1.1 (public beta)';
 export const SITE = 'https://gojomotion.github.io/Gojo-motion/';
 
 /** A share code as a link that opens the web app with the code ready to apply. */
@@ -11,11 +11,8 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
-  'New home screen tools: Upscale quality, Interpolate frames and HDR method',
-  'Shake controls inside Move & Transform',
-  'Share a layer\'s look as a code, link or QR',
-  'Update popup when a new version is out',
-  'Language picker: English, Español, Português, 日本語',
+  'Cubic out is now one of the ready-made curves',
+  'Oscillate reworked to work like Alight Motion: Direction, Wave, Phase and smooth frequency ramps',
 ];
 
 const LAST = 'gojo-motion-version', SNOOZE = 'gojo-motion-update-later', DAY = 24 * 3600e3;

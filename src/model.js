@@ -20,7 +20,7 @@ function bezier([x1, y1, x2, y2]) {
   return t => { let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (axis(x1, x2, m) < t) lo = m; else hi = m; } return axis(y1, y2, (lo + hi) / 2); };
 }
 /** The ready-made curves, matched to the handle positions on Alight Motion's four preset buttons (from a screen recording). */
-export const CURVES = { linear: [0.25, 0.25, 0.75, 0.75], 'ease in': [0.42, 0, 1, 1], 'ease out': [0, 0, 0.58, 1], 'ease in-out': [0.42, 0, 0.58, 1] };
+export const CURVES = { linear: [0.25, 0.25, 0.75, 0.75], 'ease in': [0.42, 0, 1, 1], 'ease out': [0, 0, 0.58, 1], 'ease in-out': [0.42, 0, 0.58, 1], 'cubic out': [0.33, 1, 0.68, 1] };
 export const curveName = e => Object.keys(CURVES).find(n => String(CURVES[n]) === String(e));
 /** Names shown for presets; the stored names stay the same so old projects still open. */
 export const EASE_NAMES = { 'ease in': 'cubic in', 'ease out': 'cubic out', smooth: 'cubic in-out' };

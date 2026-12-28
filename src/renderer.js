@@ -246,7 +246,7 @@ export function createRenderer(canvas) {
       if (look && def.glsl) s.filters.push({ type: fx.type, values: def.params.map(d => ({ d, v: d.color ? fx.params[d.key] : valueAt(fx.params[d.key], t) })), t });
       if (!hook) continue;
       const p = {}; for (const d of def.params) p[d.key] = valueAt(fx.params[d.key], t);
-      hook(p, layer.dur > 1e5 && (fx.type === 'spinIn' || def.params.some(d => d.anim)) ? t % 1.5 : t, s, { T });
+      hook(p, layer.dur > 1e5 && (fx.type === 'spinIn' || def.params.some(d => d.anim)) ? t % 1.5 : t, s, { T, raw: fx.params });
     }
     return s;
   }

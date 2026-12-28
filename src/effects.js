@@ -1,7 +1,7 @@
 // Effect registry. To add an effect, add one entry here; the UI, keyframes and renderer pick it up.
 // motion(p, t, s, ctx): moves the layer. Must be a pure function of time (motion blur samples it between frames).
 // look(p, t, s, ctx): changes pixels (uniforms of the layer shader).
-import { project } from './model.js';
+import { project, valueAt, isKeyed } from './model.js';
 import { allMarkers } from './markers.js';
 import { FILTERS } from './filters.js';
 
@@ -20,6 +20,18 @@ function mapSettings(s, p, channels, first, second) {
 }
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 const rad = d => (d * Math.PI) / 180;
+/** How many swings have gone by at time t. A keyframed frequency adds up over time, so ramps speed up and slow down smoothly. */
+export function cycles(f, t) {
+  if (!isKeyed(f)) return f * t;
+  if (t <= 0) return valueAt(f, 0) * t;
+  const stops = [0, ...f.keys.map(k => k.t).filter(x => x > 0 && x < t), t];
+  let sum = 0;
+  for (let i = 1; i < stops.length; i++) {
+    const n = 32, h = (stops[i] - stops[i - 1]) / n;
+    for (let j = 0; j < n; j++) sum += valueAt(f, stops[i - 1] + (j + 0.5) * h) * h;
+  }
+  return sum;
+}
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 /** Smooth value noise in -1..1. */
 const noise = (x, seed) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return (hash(i + seed * 57) * (1 - u) + hash(i + 1 + seed * 57) * u) * 2 - 1; };
@@ -47,11 +59,19 @@ export const EFFECTS = {
       const c = Math.cos(rad(p.angle)), sn = Math.sin(rad(p.angle));
       s.x += a * c - b * sn; s.y += a * sn + b * c; s.rot += rad(noise(t * p.frequency, p.seed + 23) * p.tilt);
     } },
+  // Settings and behaviour follow Alight Motion's published effect guide. Depth and Orbit are not spelled out there.
   oscillate: { name: 'Oscillate', group: 'Shake',
-    params: [P('magnitude', 'Magnitude', 0, 400, 1, 60), P('frequency', 'Frequency (Hz)', 0.1, 20, 0.1, 2), P('angle', 'Angle', 0, 360, 1, 90), P('phase', 'Phase', 0, 360, 1, 0), P('zoom', 'Zoom swing %', 0, 50, 1, 0)],
-    motion(p, t, s) {
-      const w = Math.sin(2 * Math.PI * p.frequency * t + rad(p.phase));
-      s.x += Math.cos(rad(p.angle)) * p.magnitude * w; s.y += Math.sin(rad(p.angle)) * p.magnitude * w; s.scale *= 1 + (p.zoom / 100) * w;
+    params: [O('direction', 'Direction', ['Angle', 'Depth', 'Orbit']), P('angle', 'Angle', -3600, 3600, 0.1, 45), P('frequency', 'Frequency (Hz)', 0, 16, 0.01, 2),
+      P('magnitude', 'Magnitude', 0, 4000, 1, 25), O('wave', 'Wave', ['Sine', 'Triangle']), P('phase', 'Phase', 0, 1000, 0.01, 0)],
+    motion(p, t, s, c) {
+      const raw = c.raw ?? p, old = raw.direction === undefined; // projects from B1 and earlier: phase was in degrees
+      const x = cycles(raw.frequency ?? p.frequency, t) + (old ? p.phase / 360 : p.phase);
+      const wave = a => { const v = Math.sin(2 * Math.PI * a); return p.wave === 1 ? (2 / Math.PI) * Math.asin(v) : v; };
+      const way = Math.round(p.direction ?? 0), along = way === 1 ? 0 : p.magnitude * wave(x);
+      const deep = way === 0 ? 0 : p.magnitude * wave(way === 1 ? x : x + 0.25);
+      s.x += Math.cos(rad(p.angle)) * along; s.y += Math.sin(rad(p.angle)) * along;
+      s.scale *= 1800 / Math.max(200, 1800 - deep); // same camera as the Z position
+      if (old && raw.zoom) s.scale *= 1 + (valueAt(raw.zoom, t) / 100) * wave(x);
     } },
   beatShake: { name: 'Beat Shake', group: 'Shake',
     params: [P('magnitude', 'Magnitude', 0, 400, 1, 90), P('angle', 'Angle', 0, 360, 1, 90), P('frequency', 'Wobble (Hz)', 1, 30, 0.5, 9), P('decay', 'Settle speed', 1, 20, 0.5, 8), P('zoom', 'Zoom punch %', 0, 60, 1, 12), P('tilt', 'Tilt', 0, 30, 0.5, 3), P('every', 'Every N beats', 1, 8, 1, 1)],
