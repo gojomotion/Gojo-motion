@@ -2,7 +2,7 @@
 import { h } from './inspector.js';
 
 /** The version name people see. package.json keeps a numeric version for update checks. */
-export const RELEASE = 'Gojo Motion B2.1 (public beta)';
+export const RELEASE = 'Gojo Motion B2.2 (public beta)';
 export const RELEASES = 'https://github.com/gojomotion/Gojo-motion/releases/latest/download/';
 export const SITE = 'https://gojomotion.github.io/Gojo-motion/';
 
@@ -12,11 +12,9 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
-  'Pinch with two fingers to zoom the preview and the timeline',
-  'Controls sit where Alight Motion has them, on phone and PC',
-  'Playhead off a clip? Move here or Extend here',
-  'Speed changes while you drag it',
-  'Drag the picture to move the layer; effects can be reordered; no mirrored tiles unless you ask',
+  'New editor look on PC and phone, laid out like Alight Motion',
+  'Thinner timeline tracks, and Undo, Redo and Export sit top right on PC',
+  'HDR method on phones says up front when the phone cannot do it',
 ];
 
 const LAST = 'gojo-motion-version', SNOOZE = 'gojo-motion-update-later', DAY = 24 * 3600e3;

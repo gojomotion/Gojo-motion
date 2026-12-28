@@ -35,7 +35,8 @@ export function easeGraph({ get, set, begin, at }) {
   const canvas = h('canvas', { width: SIZE, height: SIZE, class: 'graph', 'aria-label': 'Easing curve. Drag the two handles.' });
   const g = canvas.getContext('2d');
   const points = () => { const e = get(); return Array.isArray(e) ? e : BEZIERS[e] ?? [1 / 3, 1 / 3, 2 / 3, 2 / 3]; };
-  const dot = (x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  let sx = 1, sy = 1; // drawing units to pixels: the graph stretches to its box, so dots and text are squared up again
+  const dot = (x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.ellipse(x, y, r / sx, r / sy, 0, 0, 7); g.fill(); };
   const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
   const RAIL = Y(0) + 24, MOST = 8;
   const railX = n => X((n - 1) / (MOST - 1));
@@ -45,6 +46,9 @@ export function easeGraph({ get, set, begin, at }) {
     return [X((1 + Math.sqrt(height)) / total), Y(1 - height)];
   };
   function draw() {
+    const w = canvas.clientWidth || SIZE, tall = canvas.clientHeight || SIZE;
+    if (canvas.width !== w || canvas.height !== tall) { canvas.width = w; canvas.height = tall; }
+    sx = w / SIZE; sy = tall / SIZE; g.setTransform(sx, 0, 0, sy, 0, 0);
     g.clearRect(0, 0, SIZE, SIZE);
     g.fillStyle = '#2b3138'; g.fillRect(0, 0, SIZE, SIZE);
     g.strokeStyle = '#59636d'; g.lineWidth = 1; g.setLineDash([3, 4]);
@@ -65,7 +69,9 @@ export function easeGraph({ get, set, begin, at }) {
       dot(x, y, 10, '#fff'); dot(railX(shaped.count), RAIL, 10, '#fff');
     }
     g.fillStyle = '#9aa5b1'; g.font = '600 10px system-ui'; g.textAlign = 'center';
-    g.fillText(shaped ? `${shaped.count} BOUNCE${shaped.count === 1 ? '' : 'S'}: DRAG THE DOTS` : 'CUBIC BEZIER EASING', SIZE / 2, SIZE - 8);
+    g.save(); g.translate(SIZE / 2, SIZE - 8); g.scale(1 / sx, 1 / sy);
+    g.fillText(shaped ? `${shaped.count} BOUNCE${shaped.count === 1 ? '' : 'S'}: DRAG THE DOTS` : 'CUBIC BEZIER EASING', 0, 0);
+    g.restore();
   }
   canvas.onpointerdown = e => {
     e.preventDefault();
@@ -96,5 +102,6 @@ export function easeGraph({ get, set, begin, at }) {
     };
     canvas.onpointerup = canvas.onpointercancel = () => (canvas.onpointermove = null);
   };
+  new ResizeObserver(() => canvas.clientWidth && draw()).observe(canvas);
   return { el: canvas, draw };
 }

@@ -93,7 +93,8 @@ export function drawTimeline(app) {
   $('tl').style.width = `${Math.ceil(span() * z) + PAD * 2}px`;
   $('ruler').style.marginLeft = $('rows').style.marginLeft = `${PAD}px`;
   const step = z > 150 ? 0.5 : z > 50 ? 1 : 2, ruler = [];
-  for (let t = 0; t <= span(); t += step) ruler.push(h('span', { style: `left:${t * z}px` }, `${t}s`));
+  for (let t = 0; t <= span(); t += step) ruler.push(h('span', { style: `left:${t * z}px` }, wide.matches ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}${t % 1 ? '.5' : ''}` : `${t}s`));
+  if ($('zoomPct')) $('zoomPct').textContent = `${Math.round(z / 60 * 100)}%`;
   const len = 60 / project.bpm;
   if (!allMarkers().length && len * z > 5) for (let t = project.beatOffset; t <= span(); t += len) ruler.push(h('i', { style: `left:${t * z}px` }));
   const marks = allMarkers();

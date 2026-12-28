@@ -193,6 +193,7 @@ $('beats').onclick = () => findBeats(audioOf(selected()) ? selected() : project.
 $('undo').onclick = () => app.undo();
 $('redo').onclick = () => app.redo();
 $('zoom').oninput = e => { state.zoom = +e.target.value; drawTimeline(app); drawPlayhead(); };
+for (const [id, by] of [['zoomOut', 0.8], ['zoomIn', 1.25]]) $(id).onclick = () => { state.zoom = Math.min(300, Math.max(20, Math.round(state.zoom * by))); $('zoom').value = state.zoom; drawTimeline(app); drawPlayhead(); };
 $('addText').onclick = () => addLayer(newLayer('text', { name: 'Text', text: 'GOJO', color: '#ffffff', size: Math.round(Math.min(160, project.width * 0.22)), start: state.time, dur: Math.max(2, projectEnd() - state.time) }));
 $('addShape').onclick = () => addLayer(newLayer('shape', { name: 'Shape', shape: 'circle', color: '#8b5cf6', w: 500, h: 500, outline: 0, start: state.time, dur: Math.max(2, projectEnd() - state.time) }));
 $('addNull').onclick = () => addLayer(newLayer('null', { name: `Null ${1 + Math.max(0, ...project.layers.map(l => +(/^Null (\d+)/.exec(l.name)?.[1] ?? 0)))}`, start: state.time, dur: Math.max(2, projectEnd() - state.time) }));

@@ -35,6 +35,8 @@ function parentMenu(app, l, x, y) {
     ...choices.map(p => [`${l.parent === p.id ? '✓ ' : ''}${nameOf(p)}`, () => { app.snapshot(); setParent(l, p); app.refresh(); }])], x, y);
 }
 
+// desktop: the icon rail down the left edge of the panel while a tool is open
+const rail = document.createElement('nav'); rail.id = 'rail'; rail.hidden = true; $('app').append(rail);
 const layerbar = $('layerbar'); // kept: redrawing the side panel takes it out of the page for a moment
 /** Called after every change. Draws the layer bar in the header (phone) or on top of the side panel (desktop). */
 export function drawLayerBar(app) {
@@ -50,16 +52,25 @@ export function drawLayerBar(app) {
   if (desktop) { if (undo.parentElement.tagName !== 'HEADER') $('settingsBtn').before(undo, redo); }
   else if (undo.parentElement.tagName === 'HEADER') $('toStart').before(undo, redo);
   bar.hidden = !l;
+  const open = l ? section() : null, railed = !!open && desktop;
+  rail.hidden = !railed; root.classList.toggle('railed', railed);
+  root.classList.toggle('tooling', !!open && !desktop); // phone: only the layer being worked on keeps its track
   if (!l) return bar.replaceChildren();
-  const open = section();
+  const back = h('button', { 'data-bar': 'back', 'aria-label': open ? 'Back to layer menu' : 'Done with this layer', onclick: () => { if (open) closeSection(); else state.selected = null; app.refresh(); } }, desktop && !open ? '✕' : '←');
+  rail.replaceChildren(...(railed ? [back,
+    h('button', { 'aria-label': 'Presets', title: 'Presets', onclick: e => app.presets(l, ...at(e)) }, '☆'),
+    h('button', { 'aria-label': 'More', title: 'More', onclick: e => more(app, l, ...at(e)) }, '⋯')] : []));
+  // the desktop panel keeps the layer's name and actions in its header while a tool is open; the phone shows the tool's name
+  const titled = open && !desktop;
   bar.replaceChildren(
-    h('button', { 'data-bar': 'back', 'aria-label': open ? 'Back to layer menu' : 'Done with this layer', onclick: () => { if (open) closeSection(); else state.selected = null; app.refresh(); } }, '←'),
-    h('b', { translate: open ? 'yes' : 'no' }, open ? TITLES[open] : nameOf(l)),
-    ...(open || l.type === 'audio' || l.type === 'adjust' ? [] : [h('button', { 'data-bar': 'parent', class: l.parent ? 'on' : '', 'aria-label': 'Parent', title: 'Parent', onclick: e => parentMenu(app, l, ...at(e)) }, '⛓')]),
-    ...(open ? [] : [
+    ...(railed ? [] : [back]),
+    h('b', { translate: titled ? 'yes' : 'no' }, titled ? TITLES[open] : nameOf(l)),
+    ...(titled || l.type === 'audio' || l.type === 'adjust' ? [] : [h('button', { 'data-bar': 'parent', class: l.parent ? 'on' : '', 'aria-label': 'Parent', title: 'Parent', onclick: e => parentMenu(app, l, ...at(e)) }, '⛓')]),
+    ...(titled ? [] : [
       h('button', { 'data-bar': 'dup', 'aria-label': 'Duplicate layer', title: 'Duplicate', onclick: press('dup') }, '⧉'),
       h('button', { 'data-bar': 'del', 'aria-label': 'Delete layer', title: 'Delete', onclick: press('del') }, '🗑'),
-      h('button', { 'data-bar': 'more', 'aria-label': 'More', title: 'More', onclick: e => more(app, l, ...at(e)) }, '⋯')]));
+      h('button', { 'data-bar': 'more', 'aria-label': 'More', title: 'More', onclick: e => more(app, l, ...at(e)) }, '⋯')]),
+    ...(railed ? [h('button', { 'data-bar': 'close', 'aria-label': 'Done with this layer', title: 'Done with this layer', onclick: () => { closeSection(); state.selected = null; app.refresh(); } }, '✕')] : []));
 }
 
 /** The + button's sheet, tabs in Alight Motion's order as far as Gojo Motion has them. */

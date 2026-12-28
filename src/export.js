@@ -17,8 +17,15 @@ export function outputSize(res) {
   return { scale: s, width: Math.round((project.width * s) / 2) * 2, height: Math.round((project.height * s) / 2) * 2 };
 }
 export const pqCodec = (width, height, fps) => hdrCodec(width, height, fps, PQ_CODECS);
+// Phones can report a 10-bit encoder and still refuse 10-bit frames (shipping iOS does), which failed every HDR render
+// after it had started. Only phones are probed: the PC path is left exactly as it was.
+function phoneLacks10Bit() {
+  if (!/iPhone|iPad|iPod|Android/.test(navigator.userAgent)) return false;
+  try { new VideoFrame(new Uint16Array(6), { format: 'I420P10', codedWidth: 2, codedHeight: 2, timestamp: 0 }).close(); return false; } catch { return true; }
+}
 export async function hdrCodec(width, height, fps, codecs = HDR_CODECS) {
   if (typeof VideoEncoder === 'undefined') return null;
+  if (phoneLacks10Bit()) return null;
   for (const [codec, str, label] of codecs) {
     try { if ((await VideoEncoder.isConfigSupported({ codec: str, width, height, framerate: fps, bitrate: 2e7 })).supported) return { codec, str, label }; } catch { /* try the next one */ }
   }

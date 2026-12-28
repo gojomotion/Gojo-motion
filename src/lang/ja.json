@@ -265,5 +265,8 @@
  "Connect your devices": "端末を接続",
  "Scan": "スキャン",
  "Connect your phone and PC: scan a QR code once and your projects stay in sync": "スマホとPCを接続：QRを一度読み取るとプロジェクトが同期されます",
- "iPhone and Android apps now update themselves, no new download needed": "iPhoneとAndroidのアプリは自動で更新されます（再ダウンロード不要）"
+ "iPhone and Android apps now update themselves, no new download needed": "iPhoneとAndroidのアプリは自動で更新されます（再ダウンロード不要）",
+  "New editor look on PC and phone, laid out like Alight Motion": "PCとスマホの編集画面を一新、Alight Motionと同じ配置に",
+  "Thinner timeline tracks, and Undo, Redo and Export sit top right on PC": "タイムラインが細くなり、PCでは元に戻す・やり直し・書き出しが右上に",
+  "HDR method on phones says up front when the phone cannot do it": "スマホのHDRは、非対応なら始める前にお知らせします"
 }

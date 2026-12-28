@@ -260,5 +260,8 @@
  "Connect your devices": "Conecta tus dispositivos",
  "Scan": "Escanear",
  "Connect your phone and PC: scan a QR code once and your projects stay in sync": "Conecta tu teléfono y PC: escanea un QR una vez y tus proyectos quedan sincronizados",
- "iPhone and Android apps now update themselves, no new download needed": "Las apps de iPhone y Android ahora se actualizan solas, sin descargar de nuevo"
+ "iPhone and Android apps now update themselves, no new download needed": "Las apps de iPhone y Android ahora se actualizan solas, sin descargar de nuevo",
+  "New editor look on PC and phone, laid out like Alight Motion": "Nuevo aspecto del editor en PC y móvil, ordenado como Alight Motion",
+  "Thinner timeline tracks, and Undo, Redo and Export sit top right on PC": "Pistas más finas, y Deshacer, Rehacer y Exportar arriba a la derecha en PC",
+  "HDR method on phones says up front when the phone cannot do it": "El método HDR en móviles avisa antes si el móvil no puede hacerlo"
 }
