@@ -21,11 +21,11 @@ const TOOLS = {
     note: o => `Half speed, ${Math.round(o.fps)} fps, ${o.codecLabel}${o.constantQuality ? '' : ' (this device only offers bitrate control, not constant quality)'}.` },
   upscale: { title: 'Upscale quality', done: 'Upscale quality done',
     option: { key: 'gojo-scale', label: 'Upscale by', initial: '2', values: [['2', '2x'], ['3', '3x'], ['4', '4x']] },
-    run: async (file, v, run) => { const ai = await engine(), gpu = await ai.hasGpu(); run.say(gpu ? 'Loading the AI model…' : 'Light mode: no GPU access here, so this is a resize and sharpen, not AI.'); return { ...(await ai.upscale(file, { ...run, gpu, scale: +v })), light: !gpu }; },
+    run: async (file, v, run) => { const ai = await engine(), gpu = await ai.hasGpu(); const card = await ai.gpuName(); run.where(card ? `Running on your GPU (${card}).` : 'No GPU access: light mode, a resize and sharpen, not AI.'); run.say('Loading the AI model…'); return { ...(await ai.upscale(file, { ...run, gpu, scale: +v })), light: !gpu }; },
     name: o => `${o.width}x${o.height}`, note: o => (o.light ? 'Light mode (resize and sharpen, not AI).' : 'Real-ESRGAN AI.') },
   interpolate: { title: 'Interpolate frames', done: 'Interpolation done', confirm: 'Interpolate',
     option: { key: 'gojo-fps', label: 'Output frame rate', initial: PHONE ? '60' : '120', values: [['60', '60 fps'], ['120', '120 fps'], ['240', '240 fps']] },
-    run: async (file, v, run) => { const ai = await engine(), gpu = await ai.hasGpu(); run.say(gpu ? 'Loading the AI model…' : 'Light mode: no GPU access here, so new frames are blends, not AI.'); return { ...(await ai.interpolate(file, { ...run, gpu, fps: +v, maxSide: PHONE ? 1280 : 1920 })), light: !gpu }; },
+    run: async (file, v, run) => { const ai = await engine(), gpu = await ai.hasGpu(); const card = await ai.gpuName(); run.where(card ? `Running on your GPU (${card}).` : 'No GPU access: light mode, new frames are blends, not AI.'); run.say('Loading the AI model…'); return { ...(await ai.interpolate(file, { ...run, gpu, fps: +v, maxSide: PHONE ? 1280 : 1920 })), light: !gpu }; },
     name: o => `${o.fps}fps`, note: o => (o.light ? 'Light mode (blended frames, not AI).' : 'RIFE AI.') },
   hdr: { title: 'HDR method', done: 'HDR method done', confirm: 'Make HDR',
     slider: { key: 'gojo-glow', label: 'Brightness', initial: '50' },
@@ -68,8 +68,8 @@ function start(kind, file) {
   };
   async function run() {
     abort = new AbortController();
-    const mine = abort, status = h('p', { class: 'hint', role: 'status' }, 'Starting…'), bar = h('progress', { max: 1, value: 0 });
-    body.replaceChildren(status, bar, h('div', { class: 'chips' }, h('button', { onclick: close }, 'Cancel')));
+    const mine = abort, where = h('p', { class: 'hint where' }), status = h('p', { class: 'hint', role: 'status' }, 'Starting…'), bar = h('progress', { max: 1, value: 0 });
+    body.replaceChildren(where, status, bar, h('div', { class: 'chips' }, h('button', { onclick: close }, 'Cancel')));
     let began = 0, from = 0;
     const onProgress = p => {
       if (!began) { began = performance.now(); from = p; }
@@ -78,7 +78,7 @@ function start(kind, file) {
       status.textContent = `${Math.floor(p * 100)}%${left ? `, about ${time(left)} left` : ''}. Keep this window open and in front.`;
     };
     try {
-      const out = await tool.run(file, value, { signal: mine.signal, onProgress, say: text => (status.textContent = text) });
+      const out = await tool.run(file, value, { signal: mine.signal, onProgress, say: text => (status.textContent = text), where: text => (where.textContent = text) });
       if (mine.signal.aborted) return;
       abort = null; done(out);
     } catch (e) {

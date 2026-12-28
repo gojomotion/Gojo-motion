@@ -11,7 +11,15 @@ const bytes = async name => {
 };
 const script = src => new Promise((res, rej) => document.head.append(Object.assign(document.createElement('script'), { src, onload: res, onerror: () => rej(new Error(`Missing ${src}. Install with the Setup file to get the AI tools.`)) })));
 
-export async function hasGpu() { try { return !!(await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' })); } catch { return false; } }
+/** The graphics card WebGPU would use ('' if none). A software stand-in does not count. */
+export async function gpuName() {
+  try {
+    const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+    if (!a || a.isFallbackAdapter || a.info?.isFallbackAdapter) return '';
+    return [a.info?.vendor, a.info?.architecture].filter(Boolean).join(' ') || 'graphics card';
+  } catch { return ''; }
+}
+export const hasGpu = async () => !!(await gpuName());
 
 const sessions = {};
 let runtime;
@@ -148,10 +156,11 @@ export async function interpolate(file, { fps = 120, maxSide = 1920, gpu = true,
   finally { await frames.return?.(); src.input.dispose?.(); }
 }
 
-const TILE = 192, PAD = 12;
+const TILE = 384, PAD = 12; // bigger tiles spend less of each run on overlap
 /** One picture through Real-ESRGAN (4x), tile by tile so any size fits in memory, drawn at `scale` into `out`. */
-async function upscaleFrame(model, rgba, width, height, out, scale, signal) {
-  const patch = context(1, 1);
+async function upscaleFrame(model, rgba, width, height, out, scale, signal, step) {
+  const patch = context(1, 1), tiles = Math.ceil(width / TILE) * Math.ceil(height / TILE);
+  let done = 0;
   for (let y = 0; y < height; y += TILE) for (let x = 0; x < width; x += TILE) {
     check(signal);
     const x0 = Math.max(0, x - PAD), y0 = Math.max(0, y - PAD), x1 = Math.min(width, x + TILE + PAD), y1 = Math.min(height, y + TILE + PAD);
@@ -164,8 +173,11 @@ async function upscaleFrame(model, rgba, width, height, out, scale, signal) {
     const image = toImage(await result[model.outputNames[0]].getData(), tw * 4, th * 4, (x - x0) * 4, (y - y0) * 4, cw * 4, ch * 4);
     patch.canvas.width = cw * 4; patch.canvas.height = ch * 4; patch.putImageData(image, 0, 0);
     out.drawImage(patch.canvas, x * scale, y * scale, cw * scale, ch * scale);
+    step(++done / tiles); await breathe();
   }
 }
+
+const same = (a, b) => { for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) return false; return true; };
 
 /** A gentle unsharp mask on brightness, so edges firm up without colour fringes. */
 function sharpen(ctx, width, height, amount = 0.45) {
@@ -192,16 +204,24 @@ export async function upscale(file, { scale = 2, gpu = true, signal, onProgress 
   const out = context(size.width, size.height), read = context(w, h), rate = (await src.track.computePacketStats(120)).averagePacketRate;
   out.imageSmoothingQuality = 'high';
   const file_ = await writer(src, out.canvas, rate);
-  let count = 0;
+  let count = 0, previous = null, reused = 0;
   try {
     for await (const frame of new CanvasSink(src.track, { poolSize: 2 }).canvases()) {
       read.drawImage(frame.canvas, 0, 0, w, h);
-      if (model) await upscaleFrame(model, read.getImageData(0, 0, w, h).data, w, h, out, size.width / w, signal);
+      const at = frame.timestamp - first, length = frame.duration || 1 / rate;
+      const step = part => onProgress(Math.min(1, (at + length * part) / duration));
+      if (model) {
+        const rgba = read.getImageData(0, 0, w, h).data;
+        // anime holds drawings for two or three frames: an identical frame is already upscaled on the canvas
+        if (previous && same(previous, rgba)) { check(signal); reused++; }
+        else await upscaleFrame(model, rgba, w, h, out, size.width / w, signal, step);
+        previous = rgba;
+      }
       else { check(signal); out.drawImage(read.canvas, 0, 0, size.width, size.height); sharpen(out, size.width, size.height); }
       await file_.video.add(Math.max(0, frame.timestamp - first), frame.duration || 1 / rate);
       count++; onProgress(Math.min(1, (frame.timestamp - first + (frame.duration || 1 / rate)) / duration)); await breathe();
     }
-    return { blob: await file_.finish(first, duration), ...size, fps: rate, frames: count };
+    return { blob: await file_.finish(first, duration), ...size, fps: rate, frames: count, reused };
   } catch (e) { await file_.cancel(); throw e; }
   finally { src.input.dispose?.(); }
 }
