@@ -2,7 +2,7 @@
 import { h } from './inspector.js';
 
 /** The version name people see. package.json keeps a numeric version for update checks. */
-export const RELEASE = 'Gojo Motion B2.2 (public beta)';
+export const RELEASE = 'Gojo Motion B2.3 (public beta)';
 export const RELEASES = 'https://github.com/gojomotion/Gojo-motion/releases/latest/download/';
 export const SITE = 'https://gojomotion.github.io/Gojo-motion/';
 
@@ -12,9 +12,10 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
-  'New editor look on PC and phone, laid out like Alight Motion',
-  'Thinner timeline tracks, and Undo, Redo and Export sit top right on PC',
-  'HDR method on phones says up front when the phone cannot do it',
+  'A new Recent row keeps your last 10 effects',
+  '3D Cube rebuilt: Spin Y, Spin X and Lighting',
+  'Motion Blur and Blur use Alight Motion numbers; shakes live under Alight Motion',
+  'If the in-app update does not start, a direct installer button is there',
 ];
 
 const LAST = 'gojo-motion-version', SNOOZE = 'gojo-motion-update-later', DAY = 24 * 3600e3;
@@ -40,6 +41,14 @@ function download() {
   return file ? base + file : SITE;
 }
 
+/** Windows may not run the update link, and the page cannot tell, so the plain download is always one tap away. */
+function updating() {
+  popup('Updating', h('p', { class: 'hint' }, 'If Windows asks, choose Open. Nothing happening? Download the installer and open it. Your projects stay.'), [
+    ['Download installer', () => { const a = h('a', { href: download() }); document.body.append(a); a.click(); a.remove(); }, true],
+    ['Close', null],
+  ]);
+}
+
 // read before the first-launch guide marks itself as seen
 const hadApp = !!get('gojo-motion-seen-controls');
 let started = false;
@@ -60,7 +69,7 @@ export async function onOpen() {
     popup('New update available', h('p', { class: 'hint' }, 'Your projects stay.'), [
       ['Download', () => {
         // the installed Windows app registered a link that downloads the installer and runs it
-        if (location.protocol === 'file:' && /Windows/.test(navigator.userAgent)) location.href = 'gojomotion-update:';
+        if (location.protocol === 'file:' && /Windows/.test(navigator.userAgent)) { location.href = 'gojomotion-update:'; setTimeout(updating); }
         else window.open(download(), '_blank', 'noopener');
       }, true],
       ['Download later', later],

@@ -18,10 +18,10 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "2.2.0.0"
+VIProductVersion "2.3.0.0"
 VIAddVersionKey "ProductName" "Gojo Motion"
 VIAddVersionKey "FileDescription" "Gojo Motion Setup"
-VIAddVersionKey "FileVersion" "B2.2"
+VIAddVersionKey "FileVersion" "B2.3"
 VIAddVersionKey "LegalCopyright" "Gojo Motion"
 
 Var Browser
@@ -53,7 +53,7 @@ found:
   ; The command is fixed: nothing from the link is passed to it.
   WriteRegStr HKCU "Software\Classes\gojomotion-update" "" "URL:Gojo Motion update"
   WriteRegStr HKCU "Software\Classes\gojomotion-update" "URL Protocol" ""
-  WriteRegStr HKCU "Software\Classes\gojomotion-update\shell\open\command" "" '"$SYSDIR\cmd.exe" /c title Updating Gojo Motion && echo Downloading the update... && "$SYSDIR\curl.exe" -fL -o "%TEMP%\GojoMotion-Update.exe" "https://github.com/gojomotion/Gojo-motion/releases/latest/download/GojoMotion-Setup.exe" && start "" "%TEMP%\GojoMotion-Update.exe" /S'
+  WriteRegStr HKCU "Software\Classes\gojomotion-update\shell\open\command" "" '"$SYSDIR\cmd.exe" /c title Updating Gojo Motion && echo Downloading the update... && "$SYSDIR\curl.exe" -fL -o "%TEMP%\GojoMotion-Update.exe" "https://github.com/gojomotion/Gojo-motion/releases/latest/download/GojoMotion-Setup.exe" && start "" "%TEMP%\GojoMotion-Update.exe" /S || (echo The update did not download. Check your internet and try again. && pause)'
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GojoMotion" "DisplayName" "Gojo Motion"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GojoMotion" "DisplayIcon" "$INSTDIR\gojo-gm.ico"

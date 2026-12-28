@@ -33,7 +33,7 @@ await g(() => window.gojo.app.undo()); assert(Math.abs(await g(() => window.gojo
 await tap('[data-bar=back]');
 await g(() => { const x = window.gojo; x.state.selected = x.project.layers[1].id; x.app.refresh(); }); await wait(300);
 // effects: add two, swap their order
-await g(() => { const x = window.gojo; x.project.layers[1].effects = [{ id: 'a', type: 'invert', on: true, params: {} }, { id: 'b', type: 'blur', on: true, params: { radius: 12 } }]; x.app.refresh(); });
+await g(() => { const x = window.gojo; x.project.layers[1].effects = [{ id: 'a', type: 'invert', on: true, params: {} }, { id: 'b', type: 'blur', on: true, params: { strength: 0.3 } }]; x.app.refresh(); });
 await tap('[data-tool=effects]'); await tap('.fx:nth-of-type(1) [data-fxdown]').catch(async () => g(() => document.querySelector('[data-fxdown]').click()));
 assert.deepStrictEqual(await g(() => window.gojo.project.layers[1].effects.map(f => f.id)), ['b', 'a']); await shot('4-effects');
 await tap('[data-bar=back]'); await tap('[data-tool=transform]'); await shot('5-transform'); await tap('[data-bar=back]');

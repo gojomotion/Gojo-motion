@@ -268,5 +268,18 @@
  "iPhone and Android apps now update themselves, no new download needed": "iPhoneとAndroidのアプリは自動で更新されます（再ダウンロード不要）",
   "New editor look on PC and phone, laid out like Alight Motion": "PCとスマホの編集画面を一新、Alight Motionと同じ配置に",
   "Thinner timeline tracks, and Undo, Redo and Export sit top right on PC": "タイムラインが細くなり、PCでは元に戻す・やり直し・書き出しが右上に",
-  "HDR method on phones says up front when the phone cannot do it": "スマホのHDRは、非対応なら始める前にお知らせします"
+  "HDR method on phones says up front when the phone cannot do it": "スマホのHDRは、非対応なら始める前にお知らせします",
+  "Recent": "最近使った項目",
+  "All effects": "すべてのエフェクト",
+  "Effects you use show up here.": "使ったエフェクトがここに表示されます。",
+  "Tune": "調整",
+  "Strength": "強さ",
+  "Updating": "更新中",
+  "If Windows asks, choose Open. Nothing happening? Download the installer and open it. Your projects stay.": "Windowsに聞かれたら「開く」を選んでください。何も起きない場合はインストーラーをダウンロードして開いてください。プロジェクトは残ります。",
+  "Download installer": "インストーラーをダウンロード",
+  "Lighting": "ライティング",
+  "A new Recent row keeps your last 10 effects": "「最近使った項目」に直近10個のエフェクト",
+  "3D Cube rebuilt: Spin Y, Spin X and Lighting": "3Dキューブを作り直し：Spin Y、Spin X、ライティング",
+  "Motion Blur and Blur use Alight Motion numbers; shakes live under Alight Motion": "モーションブラーとブラーはAlight Motionの数値に。シェイクはAlight Motion内に",
+  "If the in-app update does not start, a direct installer button is there": "更新が始まらないときはインストーラーのボタンがあります"
 }

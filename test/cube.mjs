@@ -11,7 +11,7 @@ await (await page.$('#import')).uploadFile('test/still.png'); await page.waitFor
 const urls = await page.evaluate(async () => {
   const x = window.gojo, l = x.project.layers[0], out = [];
   l.edge = 'none'; l.props.scale = 70;
-  for (const fx of [[], [['cubeFlip', { turn: 0, vertical: 0 }]], [['cubeFlip', { turn: 40, vertical: 0 }]], [['cubeFlip', { turn: 100, vertical: 0 }]], [['cubeFlip', { turn: 45, vertical: 1 }]],
+  for (const fx of [[], [['cubeFlip', { spinY: 0, spinX: 0, lighting: 0.6 }]], [['cubeFlip', { spinY: 40, spinX: 0, lighting: 0.6 }]], [['cubeFlip', { spinY: 100, spinX: 0, lighting: 0.6 }]], [['cubeFlip', { turn: 45, vertical: 1 }]],
     [['cube', { rotationX: -20, rotationY: 35, rotationZ: 0, width: 1, height: 1, depth: 1, size: 0.5, shading: 0 }]], [['cube', { rotationX: 30, rotationY: 200, rotationZ: 15, width: 0.6, height: 1, depth: 0.6, size: 0.6, shading: 0 }]]]) {
     l.effects = fx.map(([type, params]) => ({ id: 'z', type, on: true, params })); x.state.selected = null; x.app.seek(0.5); x.app.refresh();
     await new Promise(r => setTimeout(r, 500));

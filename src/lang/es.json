@@ -263,5 +263,18 @@
  "iPhone and Android apps now update themselves, no new download needed": "Las apps de iPhone y Android ahora se actualizan solas, sin descargar de nuevo",
   "New editor look on PC and phone, laid out like Alight Motion": "Nuevo aspecto del editor en PC y móvil, ordenado como Alight Motion",
   "Thinner timeline tracks, and Undo, Redo and Export sit top right on PC": "Pistas más finas, y Deshacer, Rehacer y Exportar arriba a la derecha en PC",
-  "HDR method on phones says up front when the phone cannot do it": "El método HDR en móviles avisa antes si el móvil no puede hacerlo"
+  "HDR method on phones says up front when the phone cannot do it": "El método HDR en móviles avisa antes si el móvil no puede hacerlo",
+  "Recent": "Recientes",
+  "All effects": "Todos los efectos",
+  "Effects you use show up here.": "Aquí aparecen los efectos que usas.",
+  "Tune": "Ajuste",
+  "Strength": "Intensidad",
+  "Updating": "Actualizando",
+  "If Windows asks, choose Open. Nothing happening? Download the installer and open it. Your projects stay.": "Si Windows pregunta, elige Abrir. ¿No pasa nada? Descarga el instalador y ábrelo. Tus proyectos se conservan.",
+  "Download installer": "Descargar instalador",
+  "Lighting": "Iluminación",
+  "A new Recent row keeps your last 10 effects": "Nueva fila Recientes con tus últimos 10 efectos",
+  "3D Cube rebuilt: Spin Y, Spin X and Lighting": "Cubo 3D rehecho: Spin Y, Spin X e iluminación",
+  "Motion Blur and Blur use Alight Motion numbers; shakes live under Alight Motion": "Motion Blur y Blur usan los números de Alight Motion; los temblores están en Alight Motion",
+  "If the in-app update does not start, a direct installer button is there": "Si la actualización no arranca, hay un botón para descargar el instalador"
 }

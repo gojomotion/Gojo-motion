@@ -53,7 +53,7 @@ jobs:
           for f in GojoMotion-Setup.exe GojoMotion.ipa GojoMotion-Mac.zip GojoMotion.apk; do test -s "files/$f"; done
           rm -f files/GojoMotion.html
           gh release delete "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --yes || true
-          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion B2.2" --notes "Gojo Motion B2.2, public beta. New editor look on PC and phone, laid out like Alight Motion. HDR method on phones says up front when the phone cannot do it. The Mac download is still B1." --latest
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion B2.3" --notes "Gojo Motion B2.3, public beta. Recent effects row, rebuilt 3D Cube, Alight Motion numbers for blur and motion blur, shakes under Alight Motion, a direct installer button if the in-app update does not start. The Mac download is still B1." --latest
           gh release delete v1.6.0 --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
       - name: Record the result
         if: always()

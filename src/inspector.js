@@ -1,7 +1,7 @@
 // Right-hand (desktop) / bottom (phone) panel for the selected layer.
 import { project, assets, state, TRANSFORM, BLENDS, uid, valueAt, keyIndex, isKeyed, setValue, toggleKey, CURVES, curveName, bounceOf, speedOf } from './model.js';
 import { EFFECTS } from './effects.js';
-import { openLibrary } from './library.js';
+import { openLibrary, remember } from './library.js';
 import { easeGraph, curveTools } from './graph.js';
 import { SHAPES } from './shapes.js';
 import { SYSTEM_FONTS } from './media.js';
@@ -86,7 +86,7 @@ export function drawInspector(root, app) {
     easeRow.insertBefore(stretches, graph.el);
     const sync = () => {
       const t = localTime(l), v = valueAt(obj[def.key], t), i = keyIndex(obj[def.key], t);
-      if (document.activeElement !== num) num.value = Math.round(v * 100) / 100;
+      if (document.activeElement !== num) num.value = def.digits ? v.toFixed(def.digits) : Math.round(v * 100) / 100;
       if (document.activeElement !== range) range.value = v;
       key.textContent = i >= 0 ? '◆' : '◇'; key.classList.toggle('on', isKeyed(obj[def.key]));
       const keys = isKeyed(obj[def.key]) ? obj[def.key].keys : [], show = keys.length > 1;
@@ -102,7 +102,7 @@ export function drawInspector(root, app) {
     };
     const write = v => { if (!Number.isFinite(v)) return; setValue(obj, def.key, localTime(l), v); sync(); app.redraw(); };
     range.onpointerdown = () => app.snapshot();
-    range.oninput = () => { num.value = range.value; write(+range.value); };
+    range.oninput = () => { num.value = def.digits ? (+range.value).toFixed(def.digits) : range.value; write(+range.value); };
     range.onchange = () => app.refresh();
     num.onfocus = () => app.snapshot();
     num.oninput = () => { if (num.value !== '' && num.value !== '-') write(+num.value); };
@@ -149,7 +149,7 @@ export function drawInspector(root, app) {
   const shakePanel = () => {
     const shakes = Object.keys(EFFECTS).filter(k => EFFECTS[k].group === 'Shake');
     const mine = l.effects.filter(fx => EFFECTS[fx.type].group === 'Shake');
-    return [h('div', { class: 'chips shakeadd' }, shakes.map(k => h('button', { 'data-shake': k, onclick: () => { app.snapshot(); l.effects.push(makeEffect(k)); app.refresh(); } }, `+ ${EFFECTS[k].name}`))),
+    return [h('div', { class: 'chips shakeadd' }, shakes.map(k => h('button', { 'data-shake': k, onclick: () => { remember(k); app.snapshot(); l.effects.push(makeEffect(k)); app.refresh(); } }, `+ ${EFFECTS[k].name}`))),
       mine.length ? mine.map(fxCard) : h('p', { class: 'hint' }, 'Tap a shake to add it to this layer. Its controls show up here and under Effects.')].flat();
   };
 

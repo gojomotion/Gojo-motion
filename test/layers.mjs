@@ -36,7 +36,7 @@ console.log('start:', await t('#toStart'), 'again:', await t('#toStart'), 'end:'
 await g(() => { const x = window.gojo; x.project.layers.splice(1); const l = x.project.layers[0]; l.start = 0; l.dur = 3; l.effects = []; l.edge = 'none'; x.state.selected = l.id; x.app.seek(0); x.app.refresh(); });
 const pixels = () => g(() => { const c = document.createElement('canvas'); c.width = 36; c.height = 64; const k = c.getContext('2d'); k.drawImage(document.getElementById('view'), 0, 0, 36, 64); return [...k.getImageData(0, 0, 36, 64).data]; });
 const lit = p => Math.round(p.reduce((s, v, i) => s + (i % 4 === 3 ? 0 : v), 0) / (36 * 64 * 3));
-for (const name of ['Wipe', 'Radial Wipe', 'Page Curl', '3D Cube Flip', 'Long Shadow']) {
+for (const name of ['Wipe', 'Radial Wipe', 'Page Curl', '3D Cube', 'Long Shadow']) {
   await g(() => { const l = window.gojo.project.layers[0]; l.effects = []; l.props.scale = 70; window.gojo.app.seek(0); window.gojo.app.refresh(); document.querySelector('[data-tool=effects]')?.click(); }); await wait(400);
   await press('+ Add effect');
   await page.$eval('#library input[type=search]', (i, n) => { i.value = n; i.oninput({ target: i }); }, name); await wait(300);
@@ -84,7 +84,7 @@ const nullId = await g(() => window.gojo.project.layers.find(l => l.type === 'nu
 await page.click('[data-bar=parent]'); await wait(200); await g(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent.includes('Null 1')).click()); await wait(300); assert(await g(id => window.gojo.project.layers.some(l => l.parent === id), nullId), 'parented from the layer bar'); console.log('parented to a null:', await tree());
 // three keyframes, a different curve on each stretch, and the keyframe rows
 await g(() => { const x = window.gojo, l = x.project.layers[0]; delete l.parent; l.props.rotation = { keys: [{ t: 0, v: 0, ease: 'linear' }, { t: 1, v: 90, ease: 'linear' }, { t: 2, v: 0, ease: 'linear' }] }; x.state.selected = l.id; x.app.seek(0); x.app.refresh(); }); await wait(500);
-await page.click('.curveseg'); await wait(500);
+await g(() => document.querySelector('.curveseg').click()); await wait(500);
 await page.click('.xf [aria-label="ease in"]'); await wait(200); await page.click('.xf [data-stretch="1"]'); await wait(300); await page.click('.xf [aria-label="ease out"]'); await wait(300);
 console.log('curves per stretch:', await g(() => JSON.stringify(window.gojo.project.layers[0].props.rotation.keys.map(k => k.ease))));
 await page.screenshot({ path: 'test/out/keys.png' });

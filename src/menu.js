@@ -1,4 +1,5 @@
 // Pop-up menus, and what the long-press menu on a clip does: duplicate, copy, paste, paste style, presets.
+import { upgradeEffect } from './effects.js';
 import { project, state, uid } from './model.js';
 import { h } from './inspector.js';
 import { tr } from './i18n.js';
@@ -30,7 +31,7 @@ function applyStyle(app, l, style) {
   app.snapshot();
   const next = structuredClone(style);
   for (const key of ['color', 'font', 'size', 'outline']) if (l[key] === undefined && !(key === 'font' && l.type === 'text')) delete next[key];
-  next.effects.forEach(f => (f.id = uid()));
+  next.effects.forEach(f => (upgradeEffect(f).id = uid()));
   Object.assign(l, next); app.refresh();
 }
 

@@ -1,4 +1,4 @@
-import { EFFECTS } from './effects.js';
+import { EFFECTS, upgradeEffect } from './effects.js';
 // Saving work: a library of projects in the browser's database (autosaved), and .gojo files that carry their media.
 import { project, assets, state, uid, complete } from './model.js';
 import { importFile } from './media.js';
@@ -13,7 +13,7 @@ async function load(doc, fileFor) {
   if (doc.version !== 1) throw new Error('This project was made by a newer Gojo Motion.');
   for (const d of doc.assets) if (!assets.has(d.id)) await importFile(await fileFor(d), d.id);
   // settings added to an effect since the project was saved start at their defaults
-  for (const l of doc.project.layers) for (const fx of l.effects) for (const d of EFFECTS[fx.type]?.params ?? []) fx.params[d.key] ??= d.def;
+  for (const l of doc.project.layers) for (const fx of l.effects) { upgradeEffect(fx); for (const d of EFFECTS[fx.type]?.params ?? []) fx.params[d.key] ??= d.def; }
   Object.assign(project, blank(), complete(doc.project));
   state.selected = null; state.time = 0;
 }

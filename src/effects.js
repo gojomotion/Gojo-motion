@@ -99,8 +99,9 @@ export const EFFECTS = {
     look(p, t, s) { s.wipe = 1; s.progress = p.progress / 100; s.wipeAngle = rad(p.angle); s.wipeFeather = p.feather; } },
   radialWipe: { name: 'Radial Wipe', group: 'Transitions', params: [A('progress', 'Amount %', 0, 100, 0, 100), O('direction', 'Direction', ['Clockwise', 'Counterclockwise', 'Both ways']), P('count', 'Number of wipes', 1, 24, 1, 1), P('angle', 'Start angle', 0, 360, 1, 0), P('feather', 'Feather', 0, 90, 1, 2)],
     look(p, t, s) { s.wipe = 2; s.progress = p.progress / 100; s.wipeAngle = rad(p.angle - 90); s.wipeFeather = p.feather / 360; s.wipeDir = p.direction ?? 0; s.wipeCount = Math.max(1, Math.round(p.count ?? 1)); } },
-  cubeFlip: { name: '3D Cube Flip', group: '3D', params: [A('turn', 'Turn %', -100, 100, 100, 0), P('vertical', 'Vertical (0/1)', 0, 1, 1, 0)],
-    look(p, t, s) { s.cube = (p.turn / 100) * (Math.PI / 2); s.cubeVertical = p.vertical; } },
+  // The layer wraps around a turning cube, controls as Alight Motion has them. Spin 0/0 shows the layer untouched.
+  cubeFlip: { name: '3D Cube', group: '3D', params: [P('spinY', 'Spin Y', -1080, 1080, 1, 35), P('spinX', 'Spin X', -1080, 1080, 1, 25), { ...P('lighting', 'Lighting', 0, 1, 0.01, 0.6), digits: 2 }],
+    look(p, t, s) { s.spin = { x: rad(p.spinX), y: -rad(p.spinY), light: p.lighting }; } },
   cube: { name: 'Cube', group: '3D', params: [P('rotationX', 'Rotation X', -3600, 3600, 1, -20), P('rotationY', 'Rotation Y', -3600, 3600, 1, 35), P('rotationZ', 'Rotation Z', -3600, 3600, 1, 0),
       P('width', 'Width', 0.01, 10, 0.01, 1), P('height', 'Height', 0.01, 10, 0.01, 1), P('depth', 'Depth', 0.01, 10, 0.01, 1), P('size', 'Scale', 0.01, 10, 0.01, 0.5), O('shading', 'Shading', ['Lit', 'Flat'])],
     look(p, t, s) { s.box = { turn: [rad(p.rotationX), rad(p.rotationY), rad(p.rotationZ)], size: [p.width, p.height, p.depth], scale: p.size, shade: p.shading === 1 ? 0 : 1 }; } },
@@ -159,9 +160,10 @@ export const EFFECTS = {
   swing3d: { name: '3D Swing', group: '3D', params: [P('angle', 'Angle', 0, 90, 1, 35), P('speed', 'Swings per second', 0.1, 10, 0.1, 1), P('vertical', 'Up/down (0/1)', 0, 1, 1, 0), P('depth', 'Perspective', 500, 5000, 50, 1800)],
     look(p, t, s) { const a = rad(p.angle) * Math.sin(2 * Math.PI * p.speed * t); if (p.vertical) s.tip += a; else s.turn += a; s.depth = p.depth; } },
   motionBlur: { name: 'Motion Blur', group: 'Blur',
-    params: [P('shutter', 'Shutter %', 0, 400, 5, 180)],
-    look(p, t, s) { s.shutter = Math.max(s.shutter, p.shutter / 100); } },
-  blur: { name: 'Blur', group: 'Blur', params: [P('radius', 'Radius', 0, 60, 1, 12)], look(p, t, s) { s.blur += p.radius; } },
+    // Numbers as Alight Motion writes them: Tune 1.00 is one frame of movement, 2.00 is double.
+    params: [{ ...P('tune', 'Tune', 0, 4, 0.01, 1), digits: 2 }],
+    look(p, t, s) { s.shutter = Math.max(s.shutter, p.tune); } },
+  blur: { name: 'Blur', group: 'Blur', params: [{ ...P('strength', 'Strength', 0, 2, 0.01, 0.15), digits: 2 }], look(p, t, s) { s.blur += p.strength * 40; } },
   glow: { name: 'Glow', group: 'Color & Light', params: [P('strength', 'Strength %', 0, 300, 1, 45), P('radius', 'Radius', 2, 80, 1, 24), P('threshold', 'Threshold %', 0, 100, 1, 72)],
     look(p, t, s) { s.glow = p.strength / 100; s.glowRadius = p.radius; s.threshold = p.threshold / 100; } },
   rgbSplit: { name: 'RGB Split', group: 'Color & Light', params: [P('amount', 'Amount', 0, 120, 1, 18), P('angle', 'Angle', 0, 360, 1, 0), P('beatOnly', 'Only on beat (0/1)', 0, 1, 1, 0)],
@@ -178,3 +180,19 @@ export const EFFECTS = {
 };
 
 Object.assign(EFFECTS, FILTERS);
+
+// Settings that changed units: effects saved before (projects, presets, share codes) are converted, keyframes included.
+const UNITS = { motionBlur: ['shutter', 'tune', 100], blur: ['radius', 'strength', 40] };
+export function upgradeEffect(fx) {
+  if (fx.type === 'cubeFlip' && fx.params?.turn !== undefined) { // the old flip: a quarter turn per 100 %
+    const { turn, vertical } = fx.params, key = vertical ? 'spinX' : 'spinY', deg = v => Math.round(v * 0.9);
+    fx.params = { spinY: 0, spinX: 0, lighting: 0.6, [key]: turn?.keys ? { ...turn, keys: turn.keys.map(k => ({ ...k, v: deg(k.v) })) } : deg(turn) };
+  }
+  const [was, key, per] = UNITS[fx.type] ?? [];
+  const old = fx.params?.[was];
+  if (old === undefined) return fx;
+  const scale = v => Math.round((v / per) * 1000) / 1000;
+  fx.params[key] ??= old?.keys ? { ...old, keys: old.keys.map(k => ({ ...k, v: scale(k.v) })) } : scale(old);
+  delete fx.params[was];
+  return fx;
+}
