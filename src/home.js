@@ -2,6 +2,7 @@
 import { listProjects, loadProject, newProject, deleteProject, renameProject, openProject } from './store.js';
 import { h } from './inspector.js';
 import { showControls } from './help.js';
+import { openTool } from './tools.js';
 
 const root = () => document.getElementById('home');
 export const homeOpen = () => !root().hidden;
@@ -21,7 +22,7 @@ export async function showHome({ onOpen, onError }) {
     list.replaceChildren(h('h2', {}, 'Your projects ', h('small', {}, String(all.length))),
       ...[...groups].flatMap(([date, items]) => [h('h3', {}, date), h('div', { class: 'projects' }, items.map(card))]),
       ...(shown.length ? [] : all.length ? [h('p', { class: 'hint' }, 'No project matches that.')]
-        : [h('div', { class: 'empty-home' }, h('p', {}, 'Nothing here yet. Start a project, then bring in a clip.'), h('button', { class: 'primary', onclick: () => root().querySelector('header .primary').click() }, 'Start your first project'))]));
+        : [h('div', { class: 'empty-home' }, h('p', {}, 'Nothing here yet. Start a project, then bring in a clip.'), h('button', { class: 'primary', onclick: () => create.click() }, 'Start your first project'))]));
   }
   function card(p) {
     const remove = h('button', { 'aria-label': `Delete ${p.name}`, onclick: () => {
@@ -35,12 +36,17 @@ export async function showHome({ onOpen, onError }) {
       name, h('div', { class: 'meta' }, h('small', {}, `${p.width}x${p.height}`), remove));
   }
   const file = h('input', { type: 'file', accept: '.gojo', hidden: '', onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) attempt(async () => { await openProject(f); enter(); }); } });
+  const create = h('button', { class: 'primary newproject', onclick: () => attempt(async () => { await newProject(`New project ${(await listProjects()).length + 1}`); enter(); }) }, '+ New project');
   root().replaceChildren(
     h('header', {}, h('div', { class: 'brand' }, 'GOJO', h('b', {}, 'MOTION')),
       h('input', { type: 'search', placeholder: 'Search projects', 'aria-label': 'Search projects', value: query, oninput: e => { query = e.target.value; draw(); } }),
       h('button', { onclick: showControls }, 'Controls'),
       h('button', { onclick: () => file.click() }, 'Import project'), file,
-      h('button', { class: 'primary', onclick: () => attempt(async () => { await newProject(`New project ${(await listProjects()).length + 1}`); enter(); }) }, '+ New project')),
+      ),
+    h('div', { class: 'hometools' },
+      [['interpolate', '≫', 'Interpolate frames'], ['upscale', '⤢', 'Upscale quality'], ['hdr', '☀', 'HDR method']].map(([id, glyph, name]) =>
+        h('button', { 'data-ai': id, onclick: () => openTool(id) }, h('b', {}, glyph), name))),
+    h('div', { class: 'homemain' }, create, h('button', { 'data-ai': 'fps', onclick: () => openTool('fps') }, 'FPS method')),
     list);
   root().hidden = false;
   await draw().catch(e => app.onError(`Could not read your projects: ${e.message}`));

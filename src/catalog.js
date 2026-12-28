@@ -2,12 +2,12 @@
 // source app's own category names; an effect's `group` only decides its default category.
 import { EFFECTS } from './effects.js';
 
-const AM_ORDER = ['Blur', 'Color', 'Distort', 'Procedural', '3D', 'Transform', 'Drawing', 'Mask & Key', 'Opacity', 'Repeat', 'Text', 'Other'];
-const BY_GROUP = { Motion: 'Transform', Distortion: 'Distort', 'Color & Light': 'Color', Blur: 'Blur', '3D': '3D', 'Drawing & Edge': 'Drawing', 'Matte & Mask': 'Mask & Key', Transitions: 'Mask & Key' };
+const AM_ORDER = ['Blur', 'Color', 'Distort', 'Procedural', '3D', 'Move/Transform', 'Drawing', 'Mask & Key', 'Opacity', 'Repeat', 'Text', 'Other'];
+const BY_GROUP = { Motion: 'Move/Transform', Distortion: 'Distort', 'Color & Light': 'Color', Blur: 'Blur', '3D': '3D', 'Drawing & Edge': 'Drawing', 'Matte & Mask': 'Mask & Key', Transitions: 'Mask & Key' };
 // effects that sit somewhere else than their group says
 const MOVED = {
   '3D': ['pageCurl'],
-  Transform: ['autoShake', 'oscillate', 'jitter', 'offset', 'slideIn', 'whipPan', 'zoomIn', 'spinZoom', 'stretchIn'],
+  'Move/Transform': ['autoShake', 'oscillate', 'beatShake', 'quake', 'beatPunch', 'jitter', 'offset', 'slideIn', 'whipPan', 'zoomIn', 'spinZoom', 'stretchIn'],
   Opacity: ['dissolve', 'noiseDissolve', 'pixelDissolve', 'fadeIn'],
   Color: ['fadeColor', 'flashIn', 'cartoon'],
   Distort: ['glitch', 'glitchIn', 'rippleIn'],

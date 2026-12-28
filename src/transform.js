@@ -8,10 +8,10 @@ const view = { tab: 'move', mode: 'main', axis: 'rotation', size: 'w', skew: 'sk
 /** Opens the easing graph for one tool. */
 export const showGraph = tab => { view.tab = tab; view.mode = 'graph'; };
 export const editingPivot = () => view.pivot && view.tab === 'move';
-const TABS = [['move', 'Move', '✥'], ['rotate', 'Rotate', '⟳'], ['size', 'Size', '⤢'], ['skew', 'Skew', '▱']];
+const TABS = [['move', 'Move', '✥'], ['rotate', 'Rotate', '⟳'], ['size', 'Size', '⤢'], ['skew', 'Skew', '▱'], ['shake', 'Shake', '≋']];
 const round = v => Math.round(v * 100) / 100;
 
-export function transformPanel(l, app, { syncers, localTime }) {
+export function transformPanel(l, app, { syncers, localTime, shakePanel }) {
   const root = h('div', { class: 'xf' });
   const t = () => localTime(l);
   const get = key => valueAt(l.props[key], t());
@@ -209,9 +209,12 @@ export function transformPanel(l, app, { syncers, localTime }) {
   function draw() {
     live = [];
     if (view.mode === 'keys') view.mode = 'main';
-    const body = view.mode === 'graph' ? graph() : { move, rotate, size, skew }[view.tab]();
-    root.replaceChildren(rail(), h('div', { class: `body ${view.mode === 'graph' ? 'graphing' : view.tab}` }, body),
-      h('div', { class: 'tools' }, TABS.map(([id, name, glyph]) => h('button', { class: view.tab === id ? 'on' : '', 'aria-label': name, onclick: () => { view.tab = id; draw(); app.redraw(); } }, h('b', {}, glyph), name))));
+    if (view.tab === 'shake') view.mode = 'main';
+    const shaking = view.tab === 'shake'; // shakes are effects: they bring their own keyframes and curves
+    const body = view.mode === 'graph' ? graph() : { move, rotate, size, skew, shake: shakePanel }[view.tab]();
+    root.classList.toggle('shaking', shaking);
+    root.replaceChildren(...[shaking ? null : rail(), h('div', { class: `body ${view.mode === 'graph' ? 'graphing' : view.tab}` }, body),
+      h('div', { class: 'tools' }, TABS.map(([id, name, glyph]) => h('button', { class: view.tab === id ? 'on' : '', 'aria-label': name, onclick: () => { view.tab = id; draw(); app.redraw(); } }, h('b', {}, glyph), name)))].filter(Boolean));
     sync();
   }
   draw();

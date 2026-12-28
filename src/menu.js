@@ -1,6 +1,7 @@
 // Pop-up menus, and what the long-press menu on a clip does: duplicate, copy, paste, paste style, presets.
 import { project, state, uid } from './model.js';
 import { h } from './inspector.js';
+import { toCode, fromCode } from './share.js';
 
 let close = () => {};
 /** items: [label, action] pairs; a falsy entry is skipped, an entry without an action is a heading. */
@@ -56,6 +57,25 @@ export function pasteLayer(app, above) {
   if (clipboard.font && !project.fonts[layer.font]) { project.fonts = { ...project.fonts, [layer.font]: clipboard.font }; app.refresh(); }
 }
 
+/** A box holding a code to copy out, or waiting for one to be pasted in. */
+function codeBox(title, value, action, run) {
+  const area = h('textarea', { rows: 5, 'aria-label': title, ...(value ? { readonly: '' } : { placeholder: 'GOJO1:…' }) }, value);
+  const box = h('dialog', { class: 'codebox' }, h('h3', {}, title), area, h('div', { class: 'chips' },
+    h('button', { class: 'primary', onclick: () => run(area, box) }, action), h('button', { onclick: () => box.close() }, 'Close')));
+  box.onclose = () => box.remove();
+  box.onkeydown = e => e.stopPropagation(); // typing here must not trigger timeline shortcuts
+  document.body.append(box); box.showModal(); area.select();
+}
+const shareCode = async (app, l) => codeBox('Share code (effects, keyframes, blending)', await toCode(styleOf(l)), 'Copy', async area => {
+  area.select();
+  try { await navigator.clipboard.writeText(area.value); } catch { document.execCommand('copy'); }
+  app.toast('Code copied. Send it to anyone with Gojo Motion.');
+});
+const useCode = (app, l) => codeBox('Paste a share code', '', 'Apply to this layer', async (area, box) => {
+  try { const style = await fromCode(area.value); box.close(); applyStyle(app, l, style); app.toast('Code applied.'); }
+  catch (e) { app.toast(e.message); }
+});
+
 export function layerMenu(l, app, x, y) {
   popup([
     [l.name],
@@ -72,6 +92,8 @@ export function layerMenu(l, app, x, y) {
       catch { app.toast('Could not save the preset on this device.'); }
     }],
     presets().length && ['Apply preset…', () => popup([['Presets'], ...presets().map(p => [p.name, () => applyStyle(app, l, p.style)])], x, y)],
+    ['Share code…', () => shareCode(app, l)],
+    ['Paste share code…', () => useCode(app, l)],
     ['Delete layer', () => document.getElementById('del').click()],
   ], x, y);
 }

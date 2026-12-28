@@ -1,0 +1,28 @@
+// A layer's look travels as a text code into another project.
+import puppeteer from 'puppeteer-core';
+import path from 'node:path';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage(); await page.evaluateOnNewDocument(() => localStorage.setItem('gojo-motion-seen-controls', '1'));
+const errors = []; page.on('pageerror', e => errors.push(e.message));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+await page.setViewport({ width: 1366, height: 800 });
+await page.goto('file://' + path.resolve('dist/GojoMotion.html')); await wait(800);
+const fresh = async () => { await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent === '+ New project').click()); await wait(300);
+  await (await page.$('#import')).uploadFile('test/still.png'); await page.waitForFunction(() => window.gojo.project.layers.length === 1); await wait(900); };
+const menu = async name => { await page.evaluate(() => { const c = document.querySelector('.clip'); const r = c.getBoundingClientRect(); c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.x + 40, clientY: r.y + 5 })); }); await wait(300);
+  await page.evaluate(n => [...document.querySelectorAll('.menu button')].find(b => b.textContent === n).click(), name); await wait(500); };
+await fresh();
+await page.click('[data-tool=transform]'); await page.click('.xf [aria-label="Shake"]'); await wait(300); await page.click('[data-shake=autoShake]'); await wait(400);
+await page.evaluate(() => { const l = window.gojo.project.layers[0]; l.effects[0].params.magnitude = { keys: [{ t: 0, v: 10, ease: 'linear' }, { t: 1, v: 200, ease: [0.4, 0, 1, 1] }] }; l.props.rotation = 15; });
+await menu('Share code…');
+const code = await page.$eval('.codebox textarea', a => a.value); console.log('code length', code.length, code.slice(0, 6));
+await page.screenshot({ path: 'test/out/share-1.png' });
+await page.evaluate(() => document.querySelector('.codebox').close());
+await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.includes('Projects')).click()); await wait(600);
+await fresh();
+await menu('Paste share code…');
+await page.type('.codebox textarea', 'hello'); await page.click('.codebox .primary'); await wait(300); console.log('bad code leaves layer alone:', await page.evaluate(() => window.gojo.project.layers[0].effects.length === 0));
+await page.$eval('.codebox textarea', (a, v) => (a.value = v), code); await page.click('.codebox .primary'); await wait(600);
+console.log(await page.evaluate(() => { const l = window.gojo.project.layers[0]; return JSON.stringify([l.effects.map(f => [f.type, f.params.magnitude]), l.props.rotation]); }));
+console.log('errors', errors);
+await browser.close();

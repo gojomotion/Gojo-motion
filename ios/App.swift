@@ -79,4 +79,3 @@ final class EditorController: UIViewController, WKNavigationDelegate, WKUIDelega
     }
 }
 // iPhone app build
-// 1.5.0

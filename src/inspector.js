@@ -98,6 +98,25 @@ export function drawInspector(root, app) {
   const select = (name, value, options, set) => h('div', { class: 'prop' }, h('span', {}, name),
     h('select', { 'aria-label': name, onchange: e => { app.snapshot(); set(e.target.value); app.refresh(); } }, options.map(([v, label]) => h('option', { value: v, selected: v === value && '' }, label))));
 
+  // One effect on the layer: header buttons and its controls. Used by Effects and by Move & Transform > Shake.
+  const fxCard = fx => {
+      const def = EFFECTS[fx.type];
+      return h('div', { class: `fx${fx.on ? '' : ' off'}${fx.closed ? ' closed' : ''}` }, h('header', {},
+        h('button', { class: 'fold', 'aria-expanded': String(!fx.closed), title: 'Open or close', onclick: () => { fx.closed = !fx.closed; app.refresh(); } }, `${fx.closed ? '▸' : '▾'} ${def.name}`),
+        h('button', { 'aria-label': `Duplicate ${def.name}`, title: 'Duplicate', onclick: () => { app.snapshot(); l.effects.splice(l.effects.indexOf(fx) + 1, 0, { ...structuredClone(fx), id: uid(), closed: false }); app.refresh(); } }, '⧉'),
+        h('button', { onclick: () => { app.snapshot(); fx.on = !fx.on; app.refresh(); } }, fx.on ? 'On' : 'Off'),
+        h('button', { 'aria-label': `Remove ${def.name}`, onclick: () => { app.snapshot(); l.effects.splice(l.effects.indexOf(fx), 1); app.refresh(); } }, '✕')),
+      fx.closed ? null : def.params.map(p => (p.options ? select(p.name, String(fx.params[p.key]), p.options.map((o, n) => [String(n), o]), v => (fx.params[p.key] = +v)) : p.color ? h('div', { class: 'prop' }, h('span', {}, p.name), h('input', { type: 'color', value: fx.params[p.key], 'aria-label': p.name,
+        onfocus: () => app.snapshot(), oninput: e => { fx.params[p.key] = e.target.value; app.redraw(); } })) : prop(fx.params, p))));
+  };
+  // The shake effects, reachable from inside Move & Transform.
+  const shakePanel = () => {
+    const shakes = Object.keys(EFFECTS).filter(k => EFFECTS[k].group === 'Shake');
+    const mine = l.effects.filter(fx => EFFECTS[fx.type].group === 'Shake');
+    return [h('div', { class: 'chips shakeadd' }, shakes.map(k => h('button', { 'data-shake': k, onclick: () => { app.snapshot(); l.effects.push(makeEffect(k)); app.refresh(); } }, `+ ${EFFECTS[k].name}`))),
+      mine.length ? mine.map(fxCard) : h('p', { class: 'hint' }, 'Tap a shake to add it to this layer. Its controls show up here and under Effects.')].flat();
+  };
+
   if (l.id !== sectionLayer) { section = null; sectionLayer = l.id; }
   const hasSound = !!assets.get(l.assetId)?.audioBuffer, visual = l.type !== 'audio';
   openTool = id => { section = id; };
@@ -128,7 +147,7 @@ export function drawInspector(root, app) {
   if (!section && l.type !== 'audio' && l.type !== 'adjust' && (parentChoices(l).length || l.parent)) root.append(select('Parent', l.parent ?? '',
     [['', 'None'], ...parentChoices(l).map(x => [x.id, x.group ? x.name : x.type === 'text' ? x.text : x.name])], v => setParent(l, project.layers.find(x => x.id === v))));
   if (!section && l.group) root.append(h('button', { class: 'wide', 'data-sel': 'ungroup', onclick: () => { app.snapshot(); childrenOf(l).forEach(c => setParent(c, null)); project.layers.splice(project.layers.indexOf(l), 1); state.selected = null; app.refresh(); } }, `Ungroup (${childrenOf(l).length} layers)`));
-  if (section === 'transform') root.append(transformPanel(l, app, { syncers, localTime }));
+  if (section === 'transform') root.append(transformPanel(l, app, { syncers, localTime, shakePanel }));
 
   if (section === 'text') root.append(h('h3', {}, 'Text'),
     h('textarea', { rows: 2, 'aria-label': 'Text', onfocus: () => app.snapshot(), oninput: e => { l.text = e.target.value; app.redraw(); }, onchange: () => app.refresh() }, l.text),
@@ -182,16 +201,7 @@ export function drawInspector(root, app) {
       l.effects.length > 0 && h('button', { onclick: () => app.copyEffects(l) }, 'Copy effects'),
       app.hasEffects() && h('button', { onclick: () => app.pasteEffects(l) }, 'Paste effects')));
     if (!l.effects.length) root.append(h('p', { class: 'hint' }, 'No effects on this layer yet.'));
-    for (const fx of l.effects) {
-      const def = EFFECTS[fx.type];
-      root.append(h('div', { class: `fx${fx.on ? '' : ' off'}${fx.closed ? ' closed' : ''}` }, h('header', {},
-        h('button', { class: 'fold', 'aria-expanded': String(!fx.closed), title: 'Open or close', onclick: () => { fx.closed = !fx.closed; app.refresh(); } }, `${fx.closed ? '▸' : '▾'} ${def.name}`),
-        h('button', { 'aria-label': `Duplicate ${def.name}`, title: 'Duplicate', onclick: () => { app.snapshot(); l.effects.splice(l.effects.indexOf(fx) + 1, 0, { ...structuredClone(fx), id: uid(), closed: false }); app.refresh(); } }, '⧉'),
-        h('button', { onclick: () => { app.snapshot(); fx.on = !fx.on; app.refresh(); } }, fx.on ? 'On' : 'Off'),
-        h('button', { 'aria-label': `Remove ${def.name}`, onclick: () => { app.snapshot(); l.effects.splice(l.effects.indexOf(fx), 1); app.refresh(); } }, '✕')),
-      fx.closed ? null : def.params.map(p => (p.options ? select(p.name, String(fx.params[p.key]), p.options.map((o, n) => [String(n), o]), v => (fx.params[p.key] = +v)) : p.color ? h('div', { class: 'prop' }, h('span', {}, p.name), h('input', { type: 'color', value: fx.params[p.key], 'aria-label': p.name,
-        onfocus: () => app.snapshot(), oninput: e => { fx.params[p.key] = e.target.value; app.redraw(); } })) : prop(fx.params, p)))));
-    }
+    for (const fx of l.effects) root.append(fxCard(fx));
   }
   if (section === 'blend') {
     root.append(h('h3', {}, 'Blending mode'), h('div', { class: 'blends' }, BLENDS.map(b => h('button', { 'data-blend': b, class: (l.blend ?? 'Normal') === b ? 'on' : '',

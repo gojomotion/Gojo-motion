@@ -18,10 +18,10 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "1.5.0.0"
+VIProductVersion "1.6.0.0"
 VIAddVersionKey "ProductName" "Gojo Motion"
 VIAddVersionKey "FileDescription" "Gojo Motion Setup"
-VIAddVersionKey "FileVersion" "1.5.0"
+VIAddVersionKey "FileVersion" "1.6.0"
 VIAddVersionKey "LegalCopyright" "Gojo Motion"
 
 Var Browser
@@ -39,6 +39,7 @@ Section "Install"
 found:
   SetOutPath "$INSTDIR"
   File "..\dist\GojoMotion.html"
+  File /r "..\dist\ai"
   File /oname=gojo-gm.ico "..\src\assets\icon.ico"
 !ifdef APP_URL
   StrCpy $Args '--app="${APP_URL}"'
@@ -62,6 +63,7 @@ Section "Uninstall"
   Delete "$DESKTOP\Gojo Motion.lnk"
   Delete "$SMPROGRAMS\Gojo Motion.lnk"
   Delete "$INSTDIR\GojoMotion.html"
+  RMDir /r "$INSTDIR\ai"
   Delete "$INSTDIR\gojo-gm.ico"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\Uninstall.exe"
