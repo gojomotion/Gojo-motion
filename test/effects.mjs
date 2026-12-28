@@ -2,7 +2,7 @@
 import puppeteer from 'puppeteer-core';
 import path from 'node:path';
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], protocolTimeout: 60000 });
-const page = await browser.newPage(); await page.evaluateOnNewDocument(() => localStorage.setItem('gojo-motion-seen-controls', '1'));
+const page = await browser.newPage(); await page.evaluateOnNewDocument(() => { localStorage.setItem('gojo-motion-seen-controls', '1'); if (!localStorage.getItem('gojo-motion-lang')) localStorage.setItem('gojo-motion-lang', 'en'); localStorage.setItem('gojo-motion-version', '99.0.0'); });
 const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 await page.setViewport({ width: 1366, height: 800 });

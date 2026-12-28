@@ -128,7 +128,7 @@ export function drawInspector(root, app) {
   const open = id => { section = id; drawInspector(root, app); root.scrollTop = 0; app.redraw(); };
   if (section && !tools.some(t => t[0] === section)) section = null;
   if (section) root.append(h('div', { class: 'sectionbar' }, h('button', { 'aria-label': 'Back to layer menu', onclick: () => open(null) }, '←'), h('b', {}, tools.find(t => t[0] === section)[1])));
-  else root.append(h('h3', {}, `${l.type} layer: ${l.name}`), h('div', { class: 'cuts' },
+  else root.append(h('h3', {}, h('span', {}, `${l.type} layer`), ': ', h('span', { translate: 'no' }, l.name)), h('div', { class: 'cuts' },
     h('button', { 'data-cut': 'start', title: 'Remove everything before the playhead', onclick: () => app.trim('start') }, '⇤✂ Trim start'),
     h('button', { 'data-cut': 'split', title: 'Cut in two at the playhead', onclick: () => document.getElementById('split').click() }, '✂ Split'),
     h('button', { 'data-cut': 'end', title: 'Remove everything after the playhead', onclick: () => app.trim('end') }, 'Trim end ✂⇥')), h('div', { class: 'tiles' }, tools.map(([id, name, glyph]) => h('button', { 'data-tool': id, onclick: () => open(id) }, h('b', {}, glyph), name))), h('div', { class: 'chips' },

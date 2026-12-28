@@ -2,6 +2,7 @@
 import { listProjects, loadProject, newProject, deleteProject, renameProject, openProject } from './store.js';
 import { h } from './inspector.js';
 import { showControls } from './help.js';
+import { chooseLanguage, storedLang, tr } from './i18n.js';
 import { openTool } from './tools.js';
 import { onOpen as openPopups, linkedCode } from './site.js';
 
@@ -27,10 +28,10 @@ export async function showHome({ onOpen, onError }) {
   }
   function card(p) {
     const remove = h('button', { 'aria-label': `Delete ${p.name}`, onclick: () => {
-      if (remove.textContent === 'Delete') { remove.textContent = 'Sure?'; return; }
+      if (!remove.dataset.sure) { remove.dataset.sure = '1'; remove.textContent = 'Sure?'; return; }
       attempt(async () => { await deleteProject(p.id); await draw(); });
     } }, 'Delete');
-    const name = h('input', { type: 'text', value: p.name, 'aria-label': 'Project name', onchange: e => attempt(() => renameProject(p.id, e.target.value.trim() || 'New project')) });
+    const name = h('input', { translate: 'no', type: 'text', value: p.name, 'aria-label': 'Project name', onchange: e => attempt(() => renameProject(p.id, e.target.value.trim() || 'New project')) });
     return h('div', { class: 'project' },
       h('button', { class: 'thumb', 'aria-label': `Open ${p.name}`, onclick: () => attempt(async () => { await loadProject(p.id); enter(); }) },
         p.thumb ? h('img', { src: p.thumb, alt: '' }) : null, h('span', {}, clock(p.duration))),
@@ -42,6 +43,7 @@ export async function showHome({ onOpen, onError }) {
     h('header', {}, h('div', { class: 'brand' }, 'GOJO', h('b', {}, 'MOTION')),
       h('input', { type: 'search', placeholder: 'Search projects', 'aria-label': 'Search projects', value: query, oninput: e => { query = e.target.value; draw(); } }),
       h('button', { onclick: showControls }, 'Controls'),
+      h('button', { 'data-lang-open': '', onclick: () => chooseLanguage() }, 'Language'),
       h('button', { onclick: () => file.click() }, 'Import project'), file,
       ),
     h('div', { class: 'hometools' },
@@ -51,6 +53,6 @@ export async function showHome({ onOpen, onError }) {
     list);
   root().hidden = false;
   if (linkedCode()) list.before(h('p', { class: 'update' }, 'You opened a share link. Open a project, long-press a clip, then Paste share code.'));
-  openPopups();
+  if (storedLang()) openPopups();
   await draw().catch(e => app.onError(`Could not read your projects: ${e.message}`));
 }

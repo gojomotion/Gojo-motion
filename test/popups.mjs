@@ -3,7 +3,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'node:path';
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
-await page.evaluateOnNewDocument(() => { const real = fetch; window.fetch = (url, o) => String(url).endsWith('version.json') ? Promise.resolve(new Response('{"version":"9.0.0"}')) : real(url, o); });
+await page.evaluateOnNewDocument(() => { if (!localStorage.getItem('gojo-motion-lang')) localStorage.setItem('gojo-motion-lang', 'en'); const real = fetch; window.fetch = (url, o) => String(url).endsWith('version.json') ? Promise.resolve(new Response('{"version":"9.0.0"}')) : real(url, o); });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const titles = () => page.$$eval('dialog.popup[open] h3', x => x.map(e => e.textContent));
 const open = async () => { await page.goto('file://' + path.resolve('dist/GojoMotion.html')); await wait(900); };

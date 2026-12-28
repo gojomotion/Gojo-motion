@@ -6,7 +6,7 @@ import { execSync } from 'node:child_process';
 const clip = 'test/out/tiny.mp4';
 execSync(`ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=192x128:rate=24:duration=0.25 -f lavfi -i sine=duration=0.25 -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p -c:v libx264 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -shortest ${clip}`);
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], protocolTimeout: 100000 });
-const page = await browser.newPage(); await page.evaluateOnNewDocument(() => localStorage.setItem('gojo-motion-seen-controls', '1'));
+const page = await browser.newPage(); await page.evaluateOnNewDocument(() => { localStorage.setItem('gojo-motion-seen-controls', '1'); if (!localStorage.getItem('gojo-motion-lang')) localStorage.setItem('gojo-motion-lang', 'en'); localStorage.setItem('gojo-motion-version', '99.0.0'); });
 const errors = []; page.on('pageerror', e => { errors.push(e.message); console.log('PAGEERR', e.message.slice(0, 200)); });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 await page.setViewport({ width: 1366, height: 800 });

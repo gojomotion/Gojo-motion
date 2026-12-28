@@ -2,7 +2,7 @@
 import puppeteer from 'puppeteer-core';
 import path from 'node:path';
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], protocolTimeout: 40000 });
-const p = await b.newPage(); await p.evaluateOnNewDocument(() => localStorage.setItem('gojo-motion-seen-controls', '1')); const wait = ms => new Promise(r => setTimeout(r, ms)); const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept());
+const p = await b.newPage(); await p.evaluateOnNewDocument(() => { localStorage.setItem('gojo-motion-seen-controls', '1'); if (!localStorage.getItem('gojo-motion-lang')) localStorage.setItem('gojo-motion-lang', 'en'); localStorage.setItem('gojo-motion-version', '99.0.0'); }); const wait = ms => new Promise(r => setTimeout(r, ms)); const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept());
 await p.setViewport({ width: 390, height: 844 });
 await p.goto('file:///downloads/GojoMotion.html'); await wait(1000);
 await (await p.$('#import')).uploadFile('test/still.png'); await wait(4000);

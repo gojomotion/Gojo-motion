@@ -12,6 +12,7 @@ import { editingPivot } from './transform.js';
 import { popup, layerMenu, copyEffects, pasteEffects, hasEffects, hasLayer, copyLayer, pasteLayer } from './menu.js';
 import { snapPosition, hideGuides } from './guides.js';
 import { showControls, firstLaunch } from './help.js';
+import { LANGUAGES, storedLang, setLang, startTranslating, chooseLanguage } from './i18n.js';
 import { parentSpace, toWorld, removeLayers } from './layers.js';
 import { drawTimeline, drawPlayhead, bindScrub } from './timeline.js';
 
@@ -319,7 +320,8 @@ $('settingsBtn').onclick = () => {
   back.onchange = showColour; showColour();
   let taps = [];
   const tap = h('button', { onclick: () => { const n = performance.now(); if (n - (taps.at(-1) ?? 0) > 2000) taps = []; taps.push(n); if (taps.length > 2) bpm.value = (60000 / ((n - taps[0]) / (taps.length - 1))).toFixed(1); } }, 'Tap the beat');
-  modal.replaceChildren(h('h2', {}, 'Project'), h('p', {}, 'Gojo Motion B1 (public beta)'), field('Canvas size', size), field('Background', back), colourRow, field('Beat speed (BPM)', bpm), field('', tap),
+  modal.replaceChildren(h('h2', {}, 'Project'), h('p', {}, 'Gojo Motion B1 (public beta)'), field('Language', h('select', { 'aria-label': 'Language', translate: 'no', onchange: async e => { const code = e.target.value; await keep(); setLang(code); } },
+    Object.entries(LANGUAGES).map(([code, [name]]) => h('option', { value: code, selected: code === (storedLang() ?? 'en') && '' }, name)))), field('Canvas size', size), field('Background', back), colourRow, field('Beat speed (BPM)', bpm), field('', tap),
     field('First beat at (s)', off), field('', h('button', { onclick: () => (off.value = state.time.toFixed(2)) }, 'Use playhead')),
     h('p', {}, 'Beat Shake, Zoom Pulse and Beat Flash follow these beats. Red ticks on the timeline mark them.'),
     h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Cancel'), h('button', { class: 'primary', onclick: () => {
@@ -404,5 +406,7 @@ function keep() { return autosave(thumbnail).catch(e => { if (!autosaveFailed) t
 setInterval(keep, 1500);
 document.addEventListener('visibilitychange', keep);
 showHome({ onOpen: entered, onError: toast });
-firstLaunch();
+startTranslating();
+if (storedLang()) firstLaunch();
+else chooseLanguage({ first: true }); // before anything else; the page reloads once chosen
 window.gojo = { project, state, assets, app, exportVideo, packProject, openProject };

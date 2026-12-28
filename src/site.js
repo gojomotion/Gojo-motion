@@ -13,6 +13,7 @@ const WHATS_NEW = [
   'Shake controls inside Move & Transform',
   'Share a layer\'s look as a code, link or QR',
   'Update popup when a new version is out',
+  'Language picker: English, Español, Português, 日本語',
 ];
 
 const LAST = 'gojo-motion-version', SNOOZE = 'gojo-motion-update-later', DAY = 24 * 3600e3;
@@ -38,13 +39,15 @@ function download() {
   return file ? base + file : SITE;
 }
 
+// read before the first-launch guide marks itself as seen
+const hadApp = !!get('gojo-motion-seen-controls');
 let started = false;
 /** Runs once per app open. */
 export async function onOpen() {
   if (started) return;
   started = true;
   // the controls guide has been seen, so this is someone who already had Gojo Motion
-  const last = get(LAST), returning = last ? newer(__VERSION__, last) : !!get('gojo-motion-seen-controls');
+  const last = get(LAST), returning = last ? newer(__VERSION__, last) : hadApp;
   set(LAST, __VERSION__);
   if (returning) popup('What\'s new', h('ul', {}, WHATS_NEW.map(line => h('li', {}, line))), [['Got it', null, true]]);
   if (Date.now() - Number(get(SNOOZE) ?? 0) < DAY) return;

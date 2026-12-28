@@ -7,7 +7,7 @@ const { outputFiles } = await build({ entryPoints: ['src/effects.js'], bundle: t
 const { EFFECTS } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
 const specs = process.argv[2].split(',').map(type => [type, EFFECTS[type].name, EFFECTS[type].params.map(p => [p.key, p.anim ? { keys: [{ t: 0, v: p.anim[0], ease: 'linear' }, { t: 1, v: p.anim[1], ease: 'linear' }] } : p.def])]);
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], protocolTimeout: 90000 });
-const page = await browser.newPage(); await page.evaluateOnNewDocument(() => localStorage.setItem('gojo-motion-seen-controls', '1'));
+const page = await browser.newPage(); await page.evaluateOnNewDocument(() => { localStorage.setItem('gojo-motion-seen-controls', '1'); if (!localStorage.getItem('gojo-motion-lang')) localStorage.setItem('gojo-motion-lang', 'en'); localStorage.setItem('gojo-motion-version', '99.0.0'); });
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 await page.setViewport({ width: 1366, height: 800 });
 await page.goto('file://' + path.resolve('dist/GojoMotion.html')); await new Promise(r => setTimeout(r, 700));

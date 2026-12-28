@@ -1,6 +1,7 @@
 // Pop-up menus, and what the long-press menu on a clip does: duplicate, copy, paste, paste style, presets.
 import { project, state, uid } from './model.js';
 import { h } from './inspector.js';
+import { tr } from './i18n.js';
 import { toCode, fromCode } from './share.js';
 import qrcode from 'qrcode-generator';
 import { shareLink, linkedCode } from './site.js';
@@ -109,7 +110,7 @@ export function layerMenu(l, app, x, y) {
     l.effects.length && ['Copy effects', () => copyEffects(app, l)],
     effectClipboard && ['Paste effects', () => pasteEffects(app, l)],
     ['Save preset', () => {
-      const name = prompt('Name this preset', `Preset ${presets().length + 1}`)?.trim();
+      const name = prompt(tr('Name this preset'), `Preset ${presets().length + 1}`)?.trim();
       if (!name) return;
       try { localStorage.setItem(PRESETS, JSON.stringify([...presets().filter(p => p.name !== name), { name, style: styleOf(l) }])); app.toast(`Preset "${name}" saved.`); }
       catch { app.toast('Could not save the preset on this device.'); }

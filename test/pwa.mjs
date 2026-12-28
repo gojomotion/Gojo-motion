@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', webmanifest: 'application/manifest+json' };
 const server = http.createServer(async (q, r) => { const f = q.url === '/' ? 'index.html' : q.url.slice(1); try { const d = await readFile('dist/site/' + f); r.writeHead(200, { 'content-type': types[f.split('.').pop()] ?? 'text/plain' }); r.end(d); } catch { r.writeHead(404); r.end(); } }).listen(8765);
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const p = await b.newPage(); await p.evaluateOnNewDocument(() => localStorage.setItem('gojo-motion-seen-controls', '1')); const errors = []; p.on('pageerror', e => errors.push(e.message));
+const p = await b.newPage(); await p.evaluateOnNewDocument(() => { localStorage.setItem('gojo-motion-seen-controls', '1'); if (!localStorage.getItem('gojo-motion-lang')) localStorage.setItem('gojo-motion-lang', 'en'); localStorage.setItem('gojo-motion-version', '99.0.0'); }); const errors = []; p.on('pageerror', e => errors.push(e.message));
 await p.goto('http://localhost:8765/'); await p.evaluate(() => navigator.serviceWorker.ready); await new Promise(r => setTimeout(r, 1500));
 const cdp = await p.createCDPSession();
 console.log('manifest errors:', JSON.stringify((await cdp.send('Page.getAppManifest')).errors), 'installability:', JSON.stringify((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors), 'page errors:', errors);

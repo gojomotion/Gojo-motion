@@ -1,0 +1,21 @@
+// First launch asks for a language; the app then runs in it, and it can be changed later.
+import puppeteer from 'puppeteer-core';
+import path from 'node:path';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+await page.setViewport({ width: 390, height: 844 });
+await page.goto('file://' + path.resolve('dist/GojoMotion.html')); await wait(900);
+console.log('open popups:', await page.$$eval('dialog[open]', d => d.map(x => x.className || x.id)));
+await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await wait(300); console.log('still there after Escape:', !!await page.$('.langpick[open]'));
+await page.click('[data-lang=ja]'); await page.screenshot({ path: 'test/out/lang-pick.png' });
+await Promise.all([page.waitForNavigation(), page.click('#lang-confirm')]); await wait(1200);
+console.log('brand new user sees:', await page.$$eval('dialog[open] h3, dialog[open] h2', x => x.map(e => e.textContent)));
+await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); await wait(200);
+await page.screenshot({ path: 'test/out/lang-home.png' });
+await page.evaluate(() => document.querySelector('.newproject').click()); await wait(500);
+await (await page.$('#import')).uploadFile('test/still.png'); await wait(1200);
+await page.screenshot({ path: 'test/out/lang-editor.png' });
+await page.click('[data-tool=transform]'); await wait(400); await page.screenshot({ path: 'test/out/lang-transform.png' });
+console.log('errors', errors);
+await browser.close();
