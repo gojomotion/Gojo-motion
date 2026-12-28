@@ -8,14 +8,17 @@ import { textSource } from './media.js';
 import { shapeSource } from './shapes.js';
 import { createRenderer } from './renderer.js';
 import { createHlgConverter, HLG_COLOR } from './hlg.js';
-import { createSdrConverter, sdrCodec, SDR_COLOR } from './sdr.js';
+import { createSdrConverter, sdrCodec, SDR_COLOR, MAX_QP } from './sdr.js';
 
 const HDR_CODECS = [['hevc', 'hvc1.2.4.L153.B0', 'HEVC 10-bit'], ['vp9', 'vp09.02.51.10.01.09.18.09.00', 'VP9 10-bit']];
 const PQ_CODECS = [['hevc', 'hvc1.2.4.L153.B0', 'HEVC 10-bit'], ['vp9', 'vp09.02.51.10.01.09.16.09.00', 'VP9 10-bit']];
 const BITRATES = { standard: 0.12, high: 0.25, max: 0.6 }; // bits per pixel at 60 fps
 
+/** The short side of the sharpest clip or photo in the project (0 with none), no higher than 4K. */
+export const sourceRes = () => Math.min(2160, Math.max(0, ...project.layers.map(l => (l.type === 'video' || l.type === 'image') && !isHidden(l) ? Math.min(assets.get(l.assetId)?.width ?? 0, assets.get(l.assetId)?.height ?? 0) : 0)));
 export function outputSize(res) {
-  const k = res / Math.min(project.width, project.height), s = Math.min(1, k);
+  // above the canvas size only when a clip really has those pixels (effects are in canvas units, so they look the same)
+  const k = res / Math.min(project.width, project.height), s = Math.min(k, Math.max(1, sourceRes() / Math.min(project.width, project.height)));
   return { scale: s, width: Math.round((project.width * s) / 2) * 2, height: Math.round((project.height * s) / 2) * 2 };
 }
 export const pqCodec = (width, height, fps) => hdrCodec(width, height, fps, PQ_CODECS);
@@ -76,14 +79,14 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
   if (!duration) throw new Error('Add a clip first.');
   const total = Math.max(1, Math.round(duration * fps));
   const { scale, width, height } = outputSize(res);
-  const bitrate = Math.round(Math.min(120e6, width * height * 60 * BITRATES[quality] * Math.sqrt(fps / 60)));
+  const bitrate = Math.round(Math.min(160e6, width * height * 60 * BITRATES[quality] * Math.sqrt(fps / 60)));
   const canvas = document.createElement('canvas'), renderer = createRenderer(canvas);
   renderer.render(0, scale, () => null);
   // MP4 cannot hold transparency, so a transparent background goes out as WebM (VP9 with alpha).
   const clear = project.background === 'transparent' && !hdr, cutout = clear && createCutout(width, height);
 
   const output = new Output({ format: clear ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
-  let video, encoder, convert, pixels, codecLabel = 'H.264', encodeError = null, pending = Promise.resolve();
+  let video, encoder, convert, pixels, codecLabel = 'H.264', encodeError = null, pending = Promise.resolve(), every = {};
   // Frames we convert ourselves go straight to the encoder; its packets are labelled with the colours we used.
   const direct = (codec, color, config) => {
     video = new EncodedVideoPacketSource(codec);
@@ -109,8 +112,9 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
     codecLabel = 'VP9, transparent';
     video = new CanvasSource(cutout.canvas, { codec: 'vp9', bitrate, keyFrameInterval: 2, alpha: 'keep' });
   } else {
-    const config = await sdrCodec(width, height, fps, bitrate);
-    if (!config) throw new Error('This device cannot encode H.264 at this size. Try 720p.');
+    const config = await sdrCodec(width, height, fps, bitrate, quality === 'max');
+    if (!config) throw new Error('This device cannot encode H.264 at this size and frame rate. Try a lower resolution or 60 fps.');
+    if (config.bitrateMode === 'quantizer') every = { avc: { quantizer: MAX_QP } };
     direct('avc', SDR_COLOR, config);
     convert = createSdrConverter(width, height);
   }
@@ -141,7 +145,7 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
         renderer.readPixels(pixels);
         const frame = new VideoFrame(convert(pixels), { format: hdr ? 'I420P10' : 'I420', codedWidth: width, codedHeight: height,
           timestamp: Math.round(T * 1e6), duration: Math.round(1e6 / fps), colorSpace: hdr ? HLG_COLOR : SDR_COLOR });
-        encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 }); frame.close();
+        encoder.encode(frame, { keyFrame: i % (fps * 2) === 0, ...every }); frame.close();
         while (encoder.encodeQueueSize > 4 && !encodeError) await new Promise(r => setTimeout(r, 4));
       } else await video.add(T, 1 / fps);
       if (i % 6 === 0) { onProgress(i / total); await new Promise(r => setTimeout(r, 0)); }

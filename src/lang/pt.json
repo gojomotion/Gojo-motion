@@ -307,5 +307,8 @@
   "Keyframes follow the tool you are in": "Os quadros-chave seguem a ferramenta em que você está",
   "Pinch on the preview resizes the selected clip": "Pinçar na prévia redimensiona o clipe selecionado",
   "Previous and next buttons step through the clip's keyframes": "Os botões anterior e próximo percorrem os quadros-chave do clipe",
-  "New slider design, and higher export bitrate": "Novos controles deslizantes e mais qualidade na exportação"
+  "New slider design, and higher export bitrate": "Novos controles deslizantes e mais qualidade na exportação",
+  "Sharper exports: your clip's own resolution, up to 4K": "Exportações mais nítidas: a resolução do seu clipe, até 4K",
+  "Max quality now spends far more data per frame": "A qualidade Máx. usa muito mais dados por quadro",
+  "A first video in a new project sets the canvas to its shape": "O primeiro vídeo de um projeto novo ajusta a tela ao formato dele"
 }

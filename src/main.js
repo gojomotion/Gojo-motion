@@ -11,7 +11,7 @@ import { toggleMarker, nextMarker, previousMarker, detectBeats, audioOf } from '
 import { shapeSource } from './shapes.js';
 import { importFile, elementFor, textSource, audioCtx, onFontReady, voiceFor, hushVoices } from './media.js';
 import { createRenderer } from './renderer.js';
-import { exportVideo, imageSource, outputSize } from './export.js';
+import { exportVideo, imageSource, outputSize, sourceRes } from './export.js';
 import { drawInspector, syncInspector, selected, h } from './inspector.js';
 import { editingPivot } from './transform.js';
 import { popup, layerMenu, copyEffects, pasteEffects, hasEffects, hasLayer, copyLayer, pasteLayer , presetMenu } from './menu.js';
@@ -136,6 +136,13 @@ async function addFiles(files) {
       const end = Math.max(0, ...project.layers.filter(l => l.type === 'video').map(l => l.start + l.dur));
       const layer = newLayer(a.kind, { assetId: a.id, name: a.name, dur: a.kind === 'image' ? Math.max(3, projectEnd()) : a.duration, start: a.kind === 'video' ? end : 0 });
       if (a.kind === 'audio' && a.audioBuffer) layer.beats = detectBeats(a.audioBuffer); // music gets its beats marked right away
+      // the first video in an untouched square project decides the canvas shape, so it is not shrunk into bars
+      if (a.kind === 'video' && !project.layers.length && project.width === 1080 && project.height === 1080 && a.width && a.height && Math.abs(a.width - a.height) > 2) {
+        const k = 1080 / Math.min(a.width, a.height);
+        project.width = Math.round((a.width * k) / 2) * 2; project.height = Math.round((a.height * k) / 2) * 2;
+        toast(`Canvas set to ${project.width}x${project.height} to match your clip.`);
+        layer.fit = 'contain'; // fills the canvas it just shaped
+      }
       addLayer(layer);
     } catch (e) { alert(`Could not import ${file.name}: ${e.message}`); }
   }
@@ -418,8 +425,11 @@ $('settingsBtn').onclick = () => {
 let exporting = null;
 $('exportBtn').onclick = () => {
   app.pause();
-  const fps = pick('120', [['30', '30 fps'], ['60', '60 fps'], ['120', '120 fps'], ['240', '240 fps (big file, slow export)'], ['custom', 'Custom…']]);
-  const res = pick('1080', [['1080', '1080p'], ['720', '720p']]);
+  // 4K at 120 fps is beyond most H.264 encoders, so a 4K clip starts at 60
+  const fps = pick(sourceRes() > 1440 ? '60' : '120', [['30', '30 fps'], ['60', '60 fps'], ['120', '120 fps'], ['240', '240 fps (big file, slow export)'], ['custom', 'Custom…']]);
+  // the clip's own resolution comes first and is the default: nothing gets scaled that does not have to be
+  const own = sourceRes(), sizes = [...new Set([...(own > 720 ? [own] : []), 1080, 720])].sort((a, b) => b - a);
+  const res = pick(String(own > 720 ? own : 1080), sizes.map(v => [String(v), v === own && v !== 1080 && v !== 720 ? `${v}p (your clip)` : `${v}p`]));
   const quality = pick('max', [['standard', 'Standard'], ['high', 'High'], ['max', 'Max']]);
   const custom = h('input', { type: 'number', min: 0, max: 240, step: 10, value: 150, 'aria-label': 'Custom frame rate' });
   const customRow = field('Frames per second (1-240)', custom), rate = () => (fps.value === 'custom' ? Math.min(240, Math.max(1, Math.round(+custom.value) || 60)) : +fps.value);

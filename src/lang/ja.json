@@ -310,5 +310,8 @@
   "Keyframes follow the tool you are in": "キーフレームは使用中のツールに合わせて表示",
   "Pinch on the preview resizes the selected clip": "プレビューのピンチで選択中のクリップを拡大縮小",
   "Previous and next buttons step through the clip's keyframes": "前後ボタンでクリップのキーフレームを移動",
-  "New slider design, and higher export bitrate": "新しいスライダーと、より高画質な書き出し"
+  "New slider design, and higher export bitrate": "新しいスライダーと、より高画質な書き出し",
+  "Sharper exports: your clip's own resolution, up to 4K": "よりくっきりした書き出し：クリップ本来の解像度で最大4K",
+  "Max quality now spends far more data per frame": "最高品質は1コマあたりのデータ量を大幅アップ",
+  "A first video in a new project sets the canvas to its shape": "新規プロジェクトの最初の動画に合わせてキャンバスの形を設定"
 }

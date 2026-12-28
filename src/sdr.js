@@ -24,13 +24,32 @@ export function createSdrConverter(width, height) {
   };
 }
 
-/** The best H.264 the device offers at this size and rate: High profile first. */
-export async function sdrCodec(width, height, fps, bitrate) {
+/** Max quality holds every frame at this quantizer (like CRF): the file grows as large as the picture needs. */
+export const MAX_QP = 14;
+
+/** Some encoders claim a mode and then fail on the first frame, so try one. */
+async function works(config) {
+  let ok = false;
+  try {
+    if (!(await VideoEncoder.isConfigSupported(config)).supported) return false;
+    const e = new VideoEncoder({ output: () => (ok = true), error: () => (ok = false) });
+    e.configure(config);
+    if (config.bitrateMode === 'quantizer') {
+      const f = new VideoFrame(new Uint8Array(config.width * config.height * 1.5), { format: 'I420', codedWidth: config.width, codedHeight: config.height, timestamp: 0 });
+      e.encode(f, { keyFrame: true, avc: { quantizer: MAX_QP } }); f.close();
+      await e.flush(); e.close();
+    } else { e.close(); ok = true; }
+  } catch { return false; }
+  return ok;
+}
+
+/** The best H.264 the device offers at this size and rate: High profile first, constant quality for Max. */
+export async function sdrCodec(width, height, fps, bitrate, constant = false) {
   const mbs = Math.ceil(width / 16) * Math.ceil(height / 16), perSecond = mbs * fps;
-  const level = mbs <= 8704 && perSecond <= 522240 ? '2a' : perSecond <= 983040 ? '33' : '34';
-  for (const profile of ['6400', '4d00', '42e0']) {
-    const config = { codec: `avc1.${profile}${level}`, width, height, bitrate, framerate: fps, bitrateMode: 'variable', latencyMode: 'quality', avc: { format: 'avc' } };
-    try { if ((await VideoEncoder.isConfigSupported(config)).supported) return config; } catch { /* try the next one */ }
+  const level = mbs <= 8704 && perSecond <= 522240 && bitrate <= 50e6 ? '2a' : mbs <= 36864 && perSecond <= 983040 ? '33' : perSecond <= 2073600 ? '34' : '3e';
+  for (const mode of constant ? ['quantizer', 'variable'] : ['variable']) for (const profile of ['6400', '4d00', '42e0']) {
+    const config = { codec: `avc1.${profile}${level}`, width, height, framerate: fps, bitrateMode: mode, ...(mode === 'variable' && { bitrate }), latencyMode: 'quality', avc: { format: 'avc' } };
+    if (await works(config)) return config;
   }
   return null;
 }

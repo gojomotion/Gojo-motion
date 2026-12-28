@@ -2,7 +2,7 @@
 import { h } from './inspector.js';
 
 /** The version name people see. package.json keeps a numeric version for update checks. */
-export const RELEASE = 'Gojo Motion B2.6 (public beta)';
+export const RELEASE = 'Gojo Motion B2.7 (public beta)';
 export const RELEASES = 'https://github.com/gojomotion/Gojo-motion/releases/latest/download/';
 export const SITE = 'https://gojomotion.github.io/Gojo-motion/';
 
@@ -12,11 +12,9 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
-  'The time bubble is the playhead handle: tap for a marker, hold and drag to move',
-  'Keyframes follow the tool you are in',
-  'Pinch on the preview resizes the selected clip',
-  'Previous and next buttons step through the clip\'s keyframes',
-  'New slider design, and higher export bitrate',
+  'Sharper exports: your clip\'s own resolution, up to 4K',
+  'Max quality now spends far more data per frame',
+  'A first video in a new project sets the canvas to its shape',
 ];
 
 const LAST = 'gojo-motion-version', SNOOZE = 'gojo-motion-update-later', DAY = 24 * 3600e3;
