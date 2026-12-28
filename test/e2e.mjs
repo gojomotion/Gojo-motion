@@ -34,8 +34,8 @@ console.log('transform graph:', await g(() => document.querySelector('.xf .graph
 await page.screenshot({ path: 'test/out/graph2.png' });
 const keys = () => g(() => JSON.stringify(window.gojo.project.layers[0].props.scale.keys?.map(k => k.t)));
 console.log('scale keys:', await keys());
-await drag((await page.$$('.lane u'))[1], -18);
-console.log('after dragging the 2nd key in its lane:', await keys());
+await drag((await page.$$('.clip u'))[1], -18);
+console.log('after dragging the 2nd key back:', await keys());
 await drag((await page.$$('.clip u'))[1], 24);
 console.log('after dragging the diamond on the clip:', await keys());
 // The playhead travels; the clips stay where they are.

@@ -303,5 +303,12 @@
   "Exports keep your colors, and Quality starts at Max": "書き出しの色が正確になり、品質は最初から最高です",
   "HDR now lives only in HDR method": "HDRは「HDR方式」だけになりました",
   "Phones show a dot where you touch": "スマホではタッチした場所に点が出ます",
-  "Text no longer has a built-in shadow": "テキストの影がデフォルトで付かなくなりました"
+  "Text no longer has a built-in shadow": "テキストの影がデフォルトで付かなくなりました",
+  "Diamonds on the clip: drag to retime, hold to delete. Inside a tool you see only its keyframes, outside you see them all": "クリップ上のひし形：ドラッグで移動、長押しで削除。ツール内ではそのキーフレームだけ、ツールを閉じると全部表示",
+  "Tap again to turn it off. Applies to this clip, in the preview and the export. Split the clip to use it on just one part.": "もう一度タップするとオフになります。このクリップにかかります（プレビューと書き出し）。一部だけに使うにはクリップを分割してください。",
+  "The time bubble is the playhead handle: tap for a marker, hold and drag to move": "時間の吹き出しで再生ヘッドを操作：タップでマーカー、長押しドラッグで移動",
+  "Keyframes follow the tool you are in": "キーフレームは使用中のツールに合わせて表示",
+  "Pinch on the preview resizes the selected clip": "プレビューのピンチで選択中のクリップを拡大縮小",
+  "Previous and next buttons step through the clip's keyframes": "前後ボタンでクリップのキーフレームを移動",
+  "New slider design, and higher export bitrate": "新しいスライダーと、より高画質な書き出し"
 }

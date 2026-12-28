@@ -41,7 +41,8 @@ assert(state.voice === 'underwater');
 assert(state.playing.some(p => !p[1] && !p[2] && p[3] > 0.5), 'the processed copy is playing, unmuted');
 assert(state.playing.filter(p => !p[1] && !p[2]).length === 1, 'only one of the two is audible');
 await page.evaluate(() => window.gojo.app.pause());
-await page.click('[data-voice="none"]'); await wait(200);
+await page.click('[data-voice="underwater"]'); await wait(200);
+assert(await page.$('[data-voice="none"]') === null, 'no Original button');
 assert(await page.evaluate(() => window.gojo.project.layers[0].voice === undefined));
 // a finger leaves a dot that follows it and fades
 const touch = await page.touchscreen.touchStart(100, 700);

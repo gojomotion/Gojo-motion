@@ -7,6 +7,7 @@ import { h } from './inspector.js';
 const view = { tab: 'move', mode: 'main', axis: 'rotation', size: 'w', skew: 'skewX', linked: true, pivot: false, pro: false };
 /** Opens the easing graph for one tool. */
 export const showGraph = tab => { view.tab = tab; view.mode = 'graph'; };
+export const currentTab = () => view.tab;
 export const editingPivot = () => view.pivot && view.tab === 'move';
 const TABS = [['move', 'Move', '✥'], ['rotate', 'Rotate', '⟳'], ['size', 'Size', '⤢'], ['skew', 'Skew', '▱'], ['shake', 'Shake', '≋']];
 const round = v => Math.round(v * 100) / 100;
@@ -214,7 +215,7 @@ export function transformPanel(l, app, { syncers, localTime, shakePanel }) {
     const body = view.mode === 'graph' ? graph() : { move, rotate, size, skew, shake: shakePanel }[view.tab]();
     root.classList.toggle('shaking', shaking);
     root.replaceChildren(...[shaking ? null : rail(), h('div', { class: `body ${view.mode === 'graph' ? 'graphing' : view.tab}` }, body),
-      h('div', { class: 'tools' }, TABS.map(([id, name, glyph]) => h('button', { class: view.tab === id ? 'on' : '', 'aria-label': name, onclick: () => { view.tab = id; draw(); app.redraw(); } }, h('b', {}, glyph), name)))].filter(Boolean));
+      h('div', { class: 'tools' }, TABS.map(([id, name, glyph]) => h('button', { class: view.tab === id ? 'on' : '', 'aria-label': name, onclick: () => { view.tab = id; draw(); app.retime(); app.redraw(); } }, h('b', {}, glyph), name)))].filter(Boolean));
     sync();
   }
   draw();

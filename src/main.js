@@ -19,7 +19,7 @@ import { snapPosition, hideGuides } from './guides.js';
 import { showControls, firstLaunch } from './help.js';
 import { LANGUAGES, storedLang, setLang, startTranslating, chooseLanguage } from './i18n.js';
 import { parentSpace, toWorld, removeLayers, childrenOf } from './layers.js';
-import { drawTimeline, drawPlayhead, bindScrub } from './timeline.js';
+import { drawTimeline, drawPlayhead, bindScrub, selectedKeys } from './timeline.js';
 
 const $ = id => document.getElementById(id);
 const renderer = createRenderer($('view'));
@@ -147,8 +147,11 @@ $('play').onclick = () => (state.playing ? app.pause() : app.play());
 // With a clip selected these go to its start / last frame; pressed again (or with nothing selected), the project's.
 $('toStart').onclick = () => { const l = selected(); jump(l && state.time > l.start + 0.01 ? l.start : 0); };
 $('toEnd').onclick = () => { const l = selected(), end = l && l.start + l.dur - 1 / 60; jump(l && state.time < end - 0.01 ? end : lastFrame()); };
-$('prevMark').onclick = () => jump(previousMarker(state.time));
-$('nextMark').onclick = () => jump(nextMarker(state.time, lastFrame()));
+// With a keyframed clip selected these step through its keyframes, otherwise through the markers.
+const stepBack = () => { const k = selectedKeys(); return k.length ? k.filter(t => t < state.time - 1 / 240).pop() ?? previousMarker(state.time) : previousMarker(state.time); };
+const stepOn = () => { const k = selectedKeys(); return k.length ? k.find(t => t > state.time + 1 / 240) ?? nextMarker(state.time, lastFrame()) : nextMarker(state.time, lastFrame()); };
+$('prevMark').onclick = () => jump(stepBack());
+$('nextMark').onclick = () => jump(stepOn());
 $('prevFrame').onclick = () => jump(Math.max(0, (Math.round(state.time * 60) - 1) / 60));
 $('nextFrame').onclick = () => jump((Math.round(state.time * 60) + 1) / 60);
 const lastFrame = () => Math.max(0, projectEnd() - 1 / 60); // the very end itself is past the last picture
@@ -256,7 +259,21 @@ window.addEventListener('beforeunload', e => { if (!isSaved()) e.preventDefault(
 
 // Drag on the preview, or its centre handle, to position the selected layer. Keyframed positions get a key at the playhead.
 wide.onchange = () => app.refresh();
-bindPreview($('stage'), $('view'), () => (dirty = true));
+// Pinch: the size of the selected clip, keyframed like any other change of it.
+bindPreview($('stage'), $('view'), () => (dirty = true), () => {
+  const l = movable();
+  if (!l || !activeAt(l, state.time)) return null;
+  app.pause();
+  const t = state.time - l.start, from = valueAt(l.props.scale, t);
+  let changed = false;
+  return {
+    to(k) {
+      if (!changed) { if (Math.abs(k - 1) < 0.03) return; changed = true; app.snapshot(); }
+      setValue(l.props, 'scale', t, Math.round(Math.min(2000, Math.max(1, from * k)) * 100) / 100); dirty = true;
+    },
+    done() { if (changed) app.refresh(); },
+  };
+});
 $('fab').onclick = () => addSheet(app, hasLayer(), () => pasteLayer(app));
 $('clipMenu').onclick = () => { const l = selected(); popup([l && ['Copy layer', () => copyLayer(app, l)], hasLayer() && ['Paste layer at playhead', () => pasteLayer(app, l)], !l && !hasLayer() && ['Select a layer to copy it']], ...under$($('clipMenu'))); };
 $('markBtn').onclick = () => app.toggleMarker();

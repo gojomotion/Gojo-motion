@@ -53,7 +53,7 @@ jobs:
           for f in GojoMotion-Setup.exe GojoMotion.ipa GojoMotion-Mac.zip GojoMotion.apk; do test -s "files/$f"; done
           rm -f files/GojoMotion.html
           gh release delete "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --yes || true
-          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion B2.5" --notes "Gojo Motion B2.5, public beta. Audio effects, timeline taps no longer move the playhead, export color fix, Quality defaults to Max, HDR lives in HDR method, touch dots on phones. The Mac download is still B1." --latest
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion B2.6" --notes "Gojo Motion B2.6, public beta. Time bubble is the playhead handle, keyframes follow the open tool, keyframe jump buttons, pinch resizes the selected clip, new sliders, higher export bitrate. The Mac download is still B1." --latest
           gh release delete v1.6.0 --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
       - name: Record the result
         if: always()

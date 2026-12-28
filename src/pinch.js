@@ -1,8 +1,9 @@
-// Preview Pan and Zoom: two fingers (or Ctrl + wheel) zoom and slide the preview. The video itself is untouched.
+// Two fingers on the preview resize the selected clip, and nothing else. On a PC, Ctrl + wheel still zooms the preview
+// (the video itself is untouched by that).
 import { h } from './inspector.js';
 
 export let pinching = false;
-export function bindPreview(stage, view, redraw) {
+export function bindPreview(stage, view, redraw, resize) {
   let zoom = 1, x = 0, y = 0, start = null;
   const chip = h('button', { id: 'viewzoom', hidden: '', title: 'Fit the preview again', onclick: () => set(1, 0, 0), onpointerdown: e => e.stopPropagation() });
   stage.append(chip);
@@ -14,19 +15,17 @@ export function bindPreview(stage, view, redraw) {
     chip.hidden = zoom === 1; chip.textContent = `🔍 ${Math.round(zoom * 100)}% ✕`;
     redraw();
   }
-  // fingers relative to the middle of the stage, which is where the unzoomed preview is centred
-  const fingers = e => {
-    const r = stage.getBoundingClientRect(), [a, b] = e.touches;
-    return { gap: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - r.left - r.width / 2, y: (a.clientY + b.clientY) / 2 - r.top - r.height / 2 };
-  };
-  stage.addEventListener('touchstart', e => { if (e.touches.length === 2) { pinching = true; start = { ...fingers(e), zoom, vx: x, vy: y }; } }, { passive: true });
+  const gap = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  stage.addEventListener('touchstart', e => { if (e.touches.length === 2) { pinching = true; start = { gap: gap(e) || 1, clip: resize() }; } }, { passive: true });
   stage.addEventListener('touchmove', e => {
-    if (!start || e.touches.length !== 2) return;
-    e.preventDefault();
-    const now = fingers(e), k = Math.min(8, Math.max(0.5, start.zoom * now.gap / start.gap)) / start.zoom;
-    set(start.zoom * k, now.x - (start.x - start.vx) * k, now.y - (start.y - start.vy) * k);
+    if (e.touches.length !== 2) return;
+    e.preventDefault(); // never the page or the preview
+    start?.clip?.to(gap(e) / start.gap);
   }, { passive: false });
-  for (const end of ['touchend', 'touchcancel']) stage.addEventListener(end, e => { if (!e.touches.length) pinching = false; if (e.touches.length < 2) start = null; });
+  for (const end of ['touchend', 'touchcancel']) stage.addEventListener(end, e => {
+    if (!e.touches.length) pinching = false;
+    if (e.touches.length < 2 && start) { start.clip?.done(); start = null; }
+  });
   stage.addEventListener('wheel', e => {
     e.preventDefault();
     const r = stage.getBoundingClientRect(), px = e.clientX - r.left - r.width / 2, py = e.clientY - r.top - r.height / 2;

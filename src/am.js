@@ -11,7 +11,7 @@ const $ = id => document.getElementById(id);
 const press = id => () => $(id).click();
 const at = e => { const r = e.currentTarget.getBoundingClientRect(); return [r.left, r.bottom + 4]; };
 const nameOf = l => (l.type === 'text' ? l.text : l.type === 'adjust' ? 'FX layer' : l.name);
-const TITLES = { transform: 'Move & Transform', effects: 'Effects', blend: 'Blending & Opacity', text: 'Text', fill: 'Color & Fill', shape: 'Shape Options', audio: 'Audio', speed: 'Speed' };
+const TITLES = { transform: 'Move & Transform', effects: 'Effects', blend: 'Blending & Opacity', text: 'Text', fill: 'Color & Fill', shape: 'Shape Options', audio: 'Audio', voice: 'Audio Effects', speed: 'Speed' };
 
 function more(app, l, x, y) {
   const fit = mode => () => app.compose(l, mode), visual = l.type !== 'audio';

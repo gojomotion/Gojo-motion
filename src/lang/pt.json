@@ -300,5 +300,12 @@
   "Exports keep your colors, and Quality starts at Max": "A exportação mantém suas cores e a qualidade começa no Máx.",
   "HDR now lives only in HDR method": "O HDR agora fica só no método HDR",
   "Phones show a dot where you touch": "O celular mostra um ponto onde você toca",
-  "Text no longer has a built-in shadow": "O texto não tem mais sombra embutida"
+  "Text no longer has a built-in shadow": "O texto não tem mais sombra embutida",
+  "Diamonds on the clip: drag to retime, hold to delete. Inside a tool you see only its keyframes, outside you see them all": "Losangos no clipe: arraste para mudar o tempo, segure para apagar. Dentro de uma ferramenta você vê só os quadros-chave dela; fora, todos",
+  "Tap again to turn it off. Applies to this clip, in the preview and the export. Split the clip to use it on just one part.": "Toque de novo para desligar. Vale para este clipe, na prévia e na exportação. Divida o clipe para usar só em uma parte.",
+  "The time bubble is the playhead handle: tap for a marker, hold and drag to move": "A bolha de tempo move o cursor: toque para marcar, arraste para mover",
+  "Keyframes follow the tool you are in": "Os quadros-chave seguem a ferramenta em que você está",
+  "Pinch on the preview resizes the selected clip": "Pinçar na prévia redimensiona o clipe selecionado",
+  "Previous and next buttons step through the clip's keyframes": "Os botões anterior e próximo percorrem os quadros-chave do clipe",
+  "New slider design, and higher export bitrate": "Novos controles deslizantes e mais qualidade na exportação"
 }

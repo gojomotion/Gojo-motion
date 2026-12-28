@@ -12,7 +12,7 @@ import { createSdrConverter, sdrCodec, SDR_COLOR } from './sdr.js';
 
 const HDR_CODECS = [['hevc', 'hvc1.2.4.L153.B0', 'HEVC 10-bit'], ['vp9', 'vp09.02.51.10.01.09.18.09.00', 'VP9 10-bit']];
 const PQ_CODECS = [['hevc', 'hvc1.2.4.L153.B0', 'HEVC 10-bit'], ['vp9', 'vp09.02.51.10.01.09.16.09.00', 'VP9 10-bit']];
-const BITRATES = { standard: 0.09, high: 0.16, max: 0.3 }; // bits per pixel at 60 fps
+const BITRATES = { standard: 0.12, high: 0.25, max: 0.6 }; // bits per pixel at 60 fps
 
 export function outputSize(res) {
   const k = res / Math.min(project.width, project.height), s = Math.min(1, k);
@@ -76,7 +76,7 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
   if (!duration) throw new Error('Add a clip first.');
   const total = Math.max(1, Math.round(duration * fps));
   const { scale, width, height } = outputSize(res);
-  const bitrate = Math.round(Math.min(80e6, width * height * 60 * BITRATES[quality] * Math.sqrt(fps / 60)));
+  const bitrate = Math.round(Math.min(120e6, width * height * 60 * BITRATES[quality] * Math.sqrt(fps / 60)));
   const canvas = document.createElement('canvas'), renderer = createRenderer(canvas);
   renderer.render(0, scale, () => null);
   // MP4 cannot hold transparency, so a transparent background goes out as WebM (VP9 with alpha).

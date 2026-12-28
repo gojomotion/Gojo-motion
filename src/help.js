@@ -3,7 +3,7 @@ const SEEN = 'gojo-motion-seen-controls';
 const SECTIONS = [
   ['Get started', ['+ Add: video, photo, music, text, shape, null object or effects layer', 'Tap a clip to open its tools. Tap blank timeline to let go of it', 'Export is top right']],
   ['Timeline', ['Drag the pink playhead or the time ruler to scrub', 'Drag a clip to move it, its ends to trim, up or down to restack', 'Hold or right-click a clip: duplicate, copy, paste, presets', '✂ Split cuts at the playhead. ⚑ drops a marker. Clips snap to markers']],
-  ['Keyframes', ['◆ keys position, size, rotation and opacity at the playhead', 'Move the playhead, then drag the picture or change a value', 'In the rows under the clip: drag a diamond to retime, hold it to delete, tap ∿ to shape that curve']],
+  ['Keyframes', ['◆ keys position, size, rotation and opacity at the playhead', 'Move the playhead, then drag the picture or change a value', 'Diamonds on the clip: drag to retime, hold to delete. Inside a tool you see only its keyframes, outside you see them all']],
   ['Groups', ['☰ Layers: hold a layer, tap more, then Group', 'Parent a layer to a null object to move several together']],
   ['Keyboard', ['Space play, ← → one frame, Home / End start and end, , . markers', 'S split, K keyframe, M marker, Delete remove', 'Ctrl+C / Ctrl+V copy and paste a layer (also across projects)', 'Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save a project file']],
 ];

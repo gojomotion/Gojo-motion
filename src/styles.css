@@ -329,3 +329,25 @@ dialog.sheet{margin:auto auto 0;width:min(560px,100vw);max-width:100vw;border-ra
 .touchdot { position: fixed; z-index: 99999; width: 38px; height: 38px; margin: -19px 0 0 -19px; box-sizing: border-box; border-radius: 50%; pointer-events: none;
   background: rgba(255, 255, 255, .32); border: 2px solid rgba(255, 255, 255, .85); box-shadow: 0 0 6px rgba(0, 0, 0, .45); transition: opacity .28s ease-out, transform .28s ease-out; }
 .touchdot.gone { opacity: 0; transform: scale(1.7); }
+
+/* The time pill is the playhead's one handle: tap for a marker, hold and drag to scrub. */
+#app #playhead::before { content: none; }
+#app #playhead b { top: 23px; left: 50%; transform: translateX(-50%); width: auto; height: auto; padding: 4px 9px; background: #4a4d55; color: #fff; border-radius: 7px;
+  font: 11px/14px system-ui; font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; touch-action: none; pointer-events: auto; cursor: ew-resize; }
+#app #playhead b::before { content: ""; position: absolute; inset: -7px -8px; }
+#app #playhead b::after { content: none; }
+.fx.focus { outline: 1px solid rgba(255, 216, 77, .7); outline-offset: -1px; }
+
+/* Every slider wears the speed-slider design: a ticked track and a glowing teal bar. */
+#app input[type=range], dialog input[type=range], .menu input[type=range] { -webkit-appearance: none; appearance: none; height: 36px; min-width: 0; margin: 0; padding: 0; border: 0;
+  background: repeating-linear-gradient(90deg, #4a3f8f 0 1px, transparent 1px 9px); border-radius: 10px; cursor: ew-resize; }
+#app input[type=range]::-webkit-slider-thumb, dialog input[type=range]::-webkit-slider-thumb, .menu input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 36px; border: 0; border-radius: 2px; background: #2ee6c5; box-shadow: 0 0 8px #2ee6c5; }
+#app input[type=range]::-moz-range-thumb, dialog input[type=range]::-moz-range-thumb, .menu input[type=range]::-moz-range-thumb { width: 4px; height: 36px; border: 0; border-radius: 2px; background: #2ee6c5; }
+#app .speed input.ruler { height: 46px; }
+#app .speed input.ruler::-webkit-slider-thumb { height: 46px; }
+#app input#zoom, #app input#zoom::-webkit-slider-thumb { height: 26px; }
+
+/* a strip for the time pill, so it never covers the top clip */
+#app #rows { margin-top: 22px; }
+/* a diamond answers only on itself */
+.clip u::after { inset: 0; }

@@ -6,7 +6,7 @@ import { openLibrary, remember } from './library.js';
 import { easeGraph, curveTools } from './graph.js';
 import { SHAPES } from './shapes.js';
 import { SYSTEM_FONTS } from './media.js';
-import { transformPanel, showGraph } from './transform.js';
+import { transformPanel, showGraph, currentTab } from './transform.js';
 import { layersPanel, parentChoices, setParent, childrenOf } from './layers.js';
 
 export function h(tag, attrs = {}, ...kids) {
@@ -54,6 +54,9 @@ export function openGraph(app, tab) {
   app.refresh();
 }
 let section = null, sectionLayer = null; // which tool of the selected layer is open
+let focusFx = null; // the effect last touched: its keyframes are the ones on the clip
+/** What the timeline should show keyframes for; null when no tool is open. */
+export const keyContext = l => (section && l.id === sectionLayer ? { section, tab: currentTab(), fx: l.effects.some(f => f.id === focusFx) ? focusFx : null } : null);
 /** Update keyframed values while the playhead moves, without rebuilding the panel. */
 export const syncInspector = () => syncers.forEach(f => f());
 
@@ -128,6 +131,13 @@ export function drawInspector(root, app) {
   const select = (name, value, options, set) => h('div', { class: 'prop' }, h('span', {}, name),
     h('select', { 'aria-label': name, onchange: e => { app.snapshot(); set(e.target.value); app.refresh(); } }, options.map(([v, label]) => h('option', { value: v, selected: v === value && '' }, label))));
 
+  // Touching an effect makes it the one whose keyframes show. The card is only re-marked, never rebuilt, so the press carries on.
+  const focus = (fx, card) => {
+    if (focusFx === fx.id) return;
+    focusFx = fx.id;
+    card.parentElement.querySelectorAll('.fx').forEach(c => c.classList.toggle('focus', c === card && l.effects.length > 1));
+    app.retime();
+  };
   const reorder = (fx, by) => {
     const i = l.effects.indexOf(fx), j = i + by;
     if (j < 0 || j >= l.effects.length) return;
@@ -136,7 +146,7 @@ export function drawInspector(root, app) {
   // One effect on the layer: header buttons and its controls. Used by Effects and by Move & Transform > Shake.
   const fxCard = fx => {
       const def = EFFECTS[fx.type];
-      return h('div', { class: `fx${fx.on ? '' : ' off'}${fx.closed ? ' closed' : ''}` }, h('header', {},
+      return h('div', { class: `fx${fx.on ? '' : ' off'}${fx.closed ? ' closed' : ''}${fx.id === focusFx && l.effects.length > 1 ? ' focus' : ''}`, 'data-fx': fx.id, onpointerdown: e => focus(fx, e.currentTarget) }, h('header', {},
         h('button', { class: 'fold', 'aria-expanded': String(!fx.closed), title: 'Open or close', onclick: () => { fx.closed = !fx.closed; app.refresh(); } }, `${fx.closed ? '▸' : '▾'} ${def.name}`),
         h('button', { 'aria-label': `Move ${def.name} up`, title: 'Apply earlier', 'data-fxup': '', disabled: l.effects[0] === fx && '', onclick: () => reorder(fx, -1) }, '▲'),
         h('button', { 'aria-label': `Move ${def.name} down`, title: 'Apply later', 'data-fxdown': '', disabled: l.effects.at(-1) === fx && '', onclick: () => reorder(fx, 1) }, '▼'),
@@ -150,7 +160,7 @@ export function drawInspector(root, app) {
   const shakePanel = () => {
     const shakes = Object.keys(EFFECTS).filter(k => EFFECTS[k].group === 'Shake');
     const mine = l.effects.filter(fx => EFFECTS[fx.type].group === 'Shake');
-    return [h('div', { class: 'chips shakeadd' }, shakes.map(k => h('button', { 'data-shake': k, onclick: () => { remember(k); app.snapshot(); l.effects.push(makeEffect(k)); app.refresh(); } }, `+ ${EFFECTS[k].name}`))),
+    return [h('div', { class: 'chips shakeadd' }, shakes.map(k => h('button', { 'data-shake': k, onclick: () => { remember(k); app.snapshot(); const added = makeEffect(k); focusFx = added.id; l.effects.push(added); app.refresh(); } }, `+ ${EFFECTS[k].name}`))),
       mine.length ? mine.map(fxCard) : h('p', { class: 'hint' }, 'Tap a shake to add it to this layer. Its controls show up here and under Effects.')].flat();
   };
 
@@ -247,7 +257,7 @@ export function drawInspector(root, app) {
 
   if (section === 'effects') {
     root.append(h('button', { class: 'primary wide', onclick: () => openLibrary(document.getElementById('library'), {
-      onPick: list => { app.snapshot(); l.effects.push(...list.map(([t, o]) => makeEffect(t, o))); app.refresh(); } }) }, '+ Add effect'));
+      onPick: list => { app.snapshot(); const added = list.map(([t, o]) => makeEffect(t, o)); l.effects.push(...added); focusFx = added.at(-1)?.id; app.refresh(); } }) }, '+ Add effect'));
     root.append(h('div', { class: 'chips fxclip' },
       l.effects.length > 0 && h('button', { onclick: () => app.copyEffects(l) }, 'Copy effects'),
       app.hasEffects() && h('button', { onclick: () => app.pasteEffects(l) }, 'Paste effects')));
@@ -274,11 +284,11 @@ export function drawInspector(root, app) {
   }
   if (section === 'voice') {
     const current = l.voice ?? 'none';
-    root.append(h('h3', {}, 'Audio effects'), h('div', { class: 'blends voices' }, VOICES.map(([id, name]) => h('button', { 'data-voice': id, class: current === id ? 'on' : '',
-      onclick: () => { app.snapshot(); if (id === 'none') delete l.voice; else l.voice = id; app.pause(); app.refresh(); if (id !== 'none') app.play(); } }, name))));
+    root.append(h('h3', {}, 'Audio effects'), h('div', { class: 'blends voices' }, VOICES.slice(1).map(([id, name]) => h('button', { 'data-voice': id, class: current === id ? 'on' : '',
+      onclick: () => { app.snapshot(); const off = l.voice === id; if (off) delete l.voice; else l.voice = id; app.pause(); app.refresh(); if (!off) app.play(); } }, name))));
     if (current !== 'none') root.append(h('div', { class: 'prop' }, h('span', {}, 'Strength'), h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: l.voiceAmount ?? 1, 'aria-label': 'Strength',
       onchange: e => { app.snapshot(); l.voiceAmount = +e.target.value; app.refresh(); } })));
-    root.append(h('p', { class: 'hint' }, 'Applies to this clip, in the preview and the export. Split the clip to use it on just one part.'));
+    root.append(h('p', { class: 'hint' }, 'Tap again to turn it off. Applies to this clip, in the preview and the export. Split the clip to use it on just one part.'));
   }
   root.scrollTop = scroll;
 }

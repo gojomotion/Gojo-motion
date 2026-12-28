@@ -59,7 +59,7 @@ if (phone) {
     const send = (type, d) => cdp2.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: cx - d, y: cy, id: 1 }, { x: cx + d, y: cy, id: 2 }] });
     await send('touchStart', 30); for (let k = 1; k <= 6; k++) await send('touchMove', 30 + k * 10); await send('touchEnd'); await wait(400); };
   const z0 = await g(() => window.gojo.state.zoom); await pinch('#stage'); await shot('10-pinch');
-  const tf = await g(() => document.getElementById('view').style.transform); console.log('preview', tf); assert(/scale\([23]/.test(tf)); await tap('#viewzoom');
+  const tf = await g(() => document.getElementById('view').style.transform); console.log('preview', tf); assert(!tf, 'a pinch never zooms the preview');
   await pinch('#scroller'); const z1 = await g(() => window.gojo.state.zoom); console.log('timeline zoom', z0, z1); assert(z1 > z0 * 2);
   await tap('#fab'); await shot('8-add');
   await g(() => document.querySelector('dialog.sheet').close()); await g(() => { document.getElementById('addNull').click(); window.gojo.state.selected = null; window.gojo.app.refresh(); document.getElementById('addNull').click(); });
