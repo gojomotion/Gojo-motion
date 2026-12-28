@@ -12,6 +12,7 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
+  'Speed up or slow down video and audio: 0.25x to 4x',
   'Smoother audio while playing in the app',
   'Eye button on every layer in the timeline: hide it without deleting it, tap again to bring it back',
   'Press a clip or audio and drag it anywhere; it snaps to the red playhead line',

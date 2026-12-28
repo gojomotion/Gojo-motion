@@ -2,7 +2,7 @@
 import { Input, BlobSource, ALL_FORMATS, CanvasSink, Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource,
   EncodedVideoPacketSource, EncodedPacket, canEncodeAudio, canEncodeVideo, QUALITY_HIGH } from 'mediabunny';
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
-import { project, assets, activeAt, isHidden, projectEnd, valueAt, isKeyed } from './model.js';
+import { project, assets, activeAt, isHidden, projectEnd, valueAt, isKeyed, speedOf } from './model.js';
 import { textSource } from './media.js';
 import { shapeSource } from './shapes.js';
 import { createRenderer } from './renderer.js';
@@ -31,7 +31,7 @@ async function videoFrames(layer, fps, total) {
   const input = new Input({ source: new BlobSource(a.file), formats: ALL_FORMATS });
   const track = await input.getPrimaryVideoTrack();
   const times = [];
-  for (let i = 0; i < total; i++) if (activeAt(layer, i / fps)) times.push(layer.inPoint + i / fps - layer.start);
+  for (let i = 0; i < total; i++) if (activeAt(layer, i / fps)) times.push(layer.inPoint + (i / fps - layer.start) * speedOf(layer));
   if (track && (await track.canDecode())) {
     const first = await track.getFirstTimestamp(), sink = new CanvasSink(track, { poolSize: 2 });
     const it = sink.canvasesAtTimestamps(times.map(t => first + t));
@@ -56,7 +56,7 @@ async function mixAudio(duration) {
   for (const l of layers) {
     const src = ctx.createBufferSource(), gain = ctx.createGain();
     src.buffer = assets.get(l.assetId).audioBuffer; for (let t = 0; t < l.dur; t += 1 / 60) gain.gain.setValueAtTime(Math.min(1, Math.max(0, valueAt(l.volume, t))), l.start + t);
-    src.connect(gain).connect(ctx.destination); src.start(l.start, l.inPoint, l.dur);
+    src.connect(gain).connect(ctx.destination); src.playbackRate.value = speedOf(l); src.start(l.start, l.inPoint, l.dur * speedOf(l));
   }
   return ctx.startRendering();
 }

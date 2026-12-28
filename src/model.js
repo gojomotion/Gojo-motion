@@ -1,4 +1,6 @@
 // Project data model and keyframes. Pure data, no DOM.
+/** How fast a video or audio clip plays its file. inPoint counts file seconds; start and dur count timeline seconds. */
+export const speedOf = l => l.speed || 1;
 export const uid = () => Math.random().toString(36).slice(2, 9);
 export const project = { name: 'New project', width: 1080, height: 1080, bpm: 120, beatOffset: 0, markers: [], fonts: {}, background: '#000000', layers: [] }; // layers[0] is the bottom layer
 export const assets = new Map(); // id -> {id, kind, file, url, duration, width, height, image?, audioBuffer?}

@@ -1,6 +1,6 @@
 // Timeline: the clips stay put and the playhead travels across them; the view pages along when it reaches the edge.
 // One row per layer (top row = front); drag a clip to move it (up or down to restack), its edges to trim.
-import { project, assets, state, projectEnd, isKeyed, isHidden, TRANSFORM } from './model.js';
+import { project, assets, state, projectEnd, isKeyed, isHidden, TRANSFORM, speedOf } from './model.js';
 import { EFFECTS } from './effects.js';
 import { allMarkers, audioOf, drawWave } from './markers.js';
 import { h } from './inspector.js';
@@ -105,7 +105,7 @@ export function drawTimeline(app) {
     clip.oncontextmenu = e => { e.preventDefault(); if (touching) return; state.selected = l.id; app.refresh(); layerMenu(l, app, e.clientX, e.clientY); };
     if (l.type === 'audio' && audioOf(l)) {
       const wave = h('canvas', { class: 'wave', width: Math.min(4000, Math.max(1, Math.round(l.dur * z))), height: 30 });
-      drawWave(wave, audioOf(l), l.inPoint, l.dur); clip.prepend(wave);
+      drawWave(wave, audioOf(l), l.inPoint, l.dur * speedOf(l)); clip.prepend(wave);
     }
     const eye = h('button', { class: `eye${l.hidden ? ' shut' : ''}`, 'data-eye': l.id, 'aria-pressed': String(!!l.hidden), 'aria-label': `${l.hidden ? 'Show' : 'Hide'} ${label}`, title: l.hidden ? 'Show layer' : 'Hide layer',
       onclick: () => toggleHidden(app, l) });
@@ -163,7 +163,7 @@ function drag(e, l, clip, app) {
   const info = $('triminfo');
   const readout = () => {
     const time = v => v.toFixed(2);
-    info.textContent = `Start ${time(l.start)}   End ${time(l.start + l.dur)}   Duration ${time(l.dur)}\nIn ${time(l.inPoint)}   Out ${time(l.inPoint + l.dur)}   Change ${l.dur >= from.dur ? '+' : ''}${time(mode === 'move' ? l.start - from.start : l.dur - from.dur)}`;
+    info.textContent = `Start ${time(l.start)}   End ${time(l.start + l.dur)}   Duration ${time(l.dur)}\nIn ${time(l.inPoint)}   Out ${time(l.inPoint + l.dur * speedOf(l))}   Change ${l.dur >= from.dur ? '+' : ''}${time(mode === 'move' ? l.start - from.start : l.dur - from.dur)}`;
     info.hidden = false;
   };
   const members = l.group ? childrenOf(l).map(c => ({ c, start: c.start })) : [];
@@ -197,14 +197,14 @@ function drag(e, l, clip, app) {
       for (const m of members) { m.c.start = Math.max(0, m.start + l.start - from.start); const el = $('rows').querySelector(`[data-id="${m.c.id}"]`); if (el) el.style.left = `${m.c.start * state.zoom}px`; }
     } else if (mode === 'r') {
       const end = from.start + from.dur + d, hit = magnet([end], edges, loose);
-      l.dur = Math.min(longest - (timed ? l.inPoint : 0), Math.max(0.1, hit ? hit.to - l.start : snap(end - l.start)));
+      l.dur = Math.min(timed ? (longest - l.inPoint) / speedOf(l) : longest, Math.max(0.1, hit ? hit.to - l.start : snap(end - l.start)));
     } else {
       const edge = from.start + d, hit = magnet([edge], edges, loose);
       d = hit ? hit.to - from.start : snap(edge) - from.start;
       // Dragging the left edge out reveals earlier footage. With no room left before 0s, the clip grows to the right instead.
-      const back = timed ? from.inPoint : longest - from.dur;
+      const back = timed ? from.inPoint / speedOf(l) : longest - from.dur;
       d = Math.max(-back, Math.min(from.dur - 0.1, d));
-      l.start = Math.max(0, from.start + d); l.dur = from.dur - d; if (timed) l.inPoint = from.inPoint + d;
+      l.start = Math.max(0, from.start + d); l.dur = from.dur - d; if (timed) l.inPoint = from.inPoint + d * speedOf(l);
     }
     clip.style.left = `${l.start * state.zoom}px`; clip.style.width = `${Math.max(24, l.dur * state.zoom)}px`;
     app.redraw(); readout();

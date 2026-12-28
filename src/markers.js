@@ -1,11 +1,11 @@
 // Markers: ones the user places, plus beats found in audio. Beats are stored in source time on their layer,
 // so they move and trim with the clip.
-import { project, assets } from './model.js';
+import { project, assets, speedOf } from './model.js';
 
 /** Every marker in project time, sorted. */
 export function allMarkers() {
   const list = [...(project.markers ?? [])];
-  for (const l of project.layers) for (const b of l.beats ?? []) if (b >= l.inPoint && b <= l.inPoint + l.dur) list.push(l.start + b - l.inPoint);
+  for (const l of project.layers) for (const b of l.beats ?? []) if (b >= l.inPoint && b <= l.inPoint + l.dur * speedOf(l)) list.push(l.start + (b - l.inPoint) / speedOf(l));
   return list.sort((a, b) => a - b);
 }
 export const nextMarker = (t, end) => allMarkers().find(m => m > t + 0.02 && m <= end) ?? end;

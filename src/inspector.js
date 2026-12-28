@@ -1,5 +1,5 @@
 // Right-hand (desktop) / bottom (phone) panel for the selected layer.
-import { project, assets, state, TRANSFORM, BLENDS, uid, valueAt, keyIndex, isKeyed, setValue, toggleKey, CURVES, curveName, bounceOf } from './model.js';
+import { project, assets, state, TRANSFORM, BLENDS, uid, valueAt, keyIndex, isKeyed, setValue, toggleKey, CURVES, curveName, bounceOf, speedOf } from './model.js';
 import { EFFECTS } from './effects.js';
 import { openLibrary } from './library.js';
 import { easeGraph, curveTools } from './graph.js';
@@ -13,6 +13,21 @@ export function h(tag, attrs = {}, ...kids) {
   for (const [k, v] of Object.entries(attrs)) if (k.startsWith('on')) el[k] = v; else if (v !== false && v != null) el.setAttribute(k, v);
   el.append(...kids.flat(Infinity).filter(x => x != null && x !== false));
   return el;
+}
+/** Speed for video and audio: the same footage in less or more time. Keyframes stretch with it. */
+function speedControl(app, l) {
+  const set = v => {
+    const next = Math.min(4, Math.max(0.25, v)), k = speedOf(l) / next;
+    if (!Number.isFinite(k) || k === 1) return;
+    app.pause(); app.snapshot();
+    const stretch = o => { for (const p of Object.values(o ?? {})) if (p?.keys) p.keys.forEach(key => (key.t *= k)); };
+    stretch(l.props); stretch({ volume: l.volume }); l.effects.forEach(f => stretch(f.params));
+    l.dur *= k; l.speed = next; app.refresh();
+  };
+  return h('div', { class: 'speed' }, h('div', { class: 'prop' }, h('span', {}, 'Speed'),
+    h('input', { type: 'range', min: 0.25, max: 4, step: 0.05, value: speedOf(l), 'aria-label': 'Speed', onchange: e => set(+e.target.value) }),
+    h('input', { type: 'number', min: 0.25, max: 4, step: 0.05, value: speedOf(l), 'aria-label': 'Speed value', onchange: e => set(+e.target.value) })),
+    h('div', { class: 'chips' }, [0.25, 0.5, 1, 1.5, 2, 4].map(v => h('button', { class: speedOf(l) === v ? 'on' : '', 'data-speed': v, onclick: () => set(v) }, `${v}x`))));
 }
 export const selected = () => project.layers.find(l => l.id === state.selected);
 const localTime = l => Math.min(l.dur, Math.max(0, state.time - l.start));
@@ -134,6 +149,7 @@ export function drawInspector(root, app) {
     h('button', { 'data-cut': 'end', title: 'Remove everything after the playhead', onclick: () => app.trim('end') }, 'Trim end ✂⇥')), h('div', { class: 'tiles' }, tools.map(([id, name, glyph]) => h('button', { 'data-tool': id, onclick: () => open(id) }, h('b', {}, glyph), name))), h('div', { class: 'chips' },
     h('button', { onclick: () => app.move(l, 1) }, 'Move up'), h('button', { onclick: () => app.move(l, -1) }, 'Move down'),
     h('button', { onclick: () => { app.snapshot(); l.hidden = !l.hidden; app.refresh(); } }, l.hidden ? 'Show' : 'Hide')));
+  if (!section && (l.type === 'video' || l.type === 'audio')) root.append(speedControl(app, l));
   const framed = l.type === 'video' || l.type === 'image';
   // Fit: whole picture visible. Fill: zoomed to cover. Stretch: squashed to the canvas. All three centre it.
   const compose = fit => {
@@ -213,7 +229,7 @@ export function drawInspector(root, app) {
     if (l.type !== 'adjust') root.append(select('Edges', l.edge, [['mirror', 'Mirror (no black gaps)'], ['none', 'Transparent']], v => (l.edge = v)));
   }
   if (section === 'audio') {
-    const count = l.beats?.filter(b => b >= l.inPoint && b <= l.inPoint + l.dur).length ?? 0;
+    const count = l.beats?.filter(b => b >= l.inPoint && b <= l.inPoint + l.dur * speedOf(l)).length ?? 0;
     root.append(h('h3', {}, 'Audio'), h('div', { class: 'chips' },
       h('button', { onclick: () => app.findBeats(l) }, 'Beat markers'),
       l.type === 'video' && h('button', { onclick: () => app.extractAudio(l) }, 'Extract audio'),

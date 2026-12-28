@@ -1,6 +1,6 @@
 import { onRemoteChange, start as startSync } from './sync.js';
 import { RELEASE } from './site.js';
-import { project, assets, state, newLayer, uid, projectEnd, activeAt, valueAt, setValue, toggleKey, keyIndex, isKeyed, TRANSFORM, isHidden } from './model.js';
+import { project, assets, state, newLayer, uid, projectEnd, activeAt, valueAt, setValue, toggleKey, keyIndex, isKeyed, TRANSFORM, isHidden, speedOf } from './model.js';
 import { packProject, openProject, autosave, useThumbnail, isSaved } from './store.js';
 import { showHome, homeOpen, refreshHome } from './home.js';
 import { freezeFrame } from './freeze.js';
@@ -38,7 +38,8 @@ function syncMedia(now) {
   let master = null;
   for (const l of project.layers) {
     if (l.type !== 'video' && l.type !== 'audio') continue;
-    const el = elementFor(l, () => (dirty = true)), on = activeAt(l, state.time), want = l.inPoint + Math.max(0, state.time - l.start);
+    const el = elementFor(l, () => (dirty = true)), on = activeAt(l, state.time), rate = speedOf(l), want = l.inPoint + Math.max(0, state.time - l.start) * rate;
+    if (el.playbackRate !== rate) { el.preservesPitch = false; el.playbackRate = rate; } // pitch follows speed, as in the export
     const volume = Math.min(1, Math.max(0, valueAt(l.volume, Math.max(0, state.time - l.start))));
     el.volume = volume;
     el.muted = isHidden(l) || volume === 0;
@@ -47,7 +48,7 @@ function syncMedia(now) {
       if (el.paused) { if (Math.abs(drift) > 0.05) el.currentTime = want; el.play().catch(() => {}); }
       else if (!el.seeking && el.readyState >= 3) {
         if (Math.abs(drift) > (el.muted ? 0.25 : 0.75)) el.currentTime = want;
-        else if (!el.muted && (!master || l.type === 'audio')) master = { drift };
+        else if (!el.muted && (!master || l.type === 'audio')) master = { drift: drift / rate };
       }
     } else {
       if (!el.paused) el.pause();
@@ -142,7 +143,7 @@ app.findBeats = findBeats;
 app.extractAudio = l => {
   const volume = l.volume;
   app.snapshot(); l.volume = 0;
-  const audio = newLayer('audio', { assetId: l.assetId, name: `Audio from ${l.name}`, start: l.start, dur: l.dur, inPoint: l.inPoint, volume: structuredClone(volume) });
+  const audio = newLayer('audio', { assetId: l.assetId, name: `Audio from ${l.name}`, start: l.start, dur: l.dur, inPoint: l.inPoint, speed: speedOf(l), volume: structuredClone(volume) });
   project.layers.splice(project.layers.indexOf(l), 0, audio); state.selected = audio.id; app.refresh();
 };
 $('extract').onclick = () => {
@@ -193,8 +194,8 @@ app.trim = side => {
   // Inside the clip this cuts. Past an end it stretches the clip out to the playhead, as far as the footage goes.
   if (!under(l) && !(side === 'end' ? at > l.dur : at < 0)) return toast('Move the playhead off this edge first.');
   app.pause(); app.snapshot();
-  if (side === 'end') l.dur = timed ? Math.min(at, asset.duration - l.inPoint) : at;
-  else { const by = timed ? Math.max(at, -l.inPoint) : at; shiftKeys(l, by); l.start += by; if (timed) l.inPoint += by; l.dur -= by; }
+  if (side === 'end') l.dur = timed ? Math.min(at, (asset.duration - l.inPoint) / speedOf(l)) : at;
+  else { const by = timed ? Math.max(at, -l.inPoint / speedOf(l)) : at; shiftKeys(l, by); l.start += by; if (timed) l.inPoint += by * speedOf(l); l.dur -= by; }
   app.refresh();
 };
 $('split').onclick = () => {
@@ -203,7 +204,7 @@ $('split').onclick = () => {
   if (!l) return toast('Put the playhead over a clip, then tap Cut.');
   const at = state.time - l.start;
   app.pause(); app.snapshot();
-  const b = { ...structuredClone(l), id: uid(), start: state.time, dur: l.dur - at, inPoint: l.inPoint + at };
+  const b = { ...structuredClone(l), id: uid(), start: state.time, dur: l.dur - at, inPoint: l.inPoint + at * speedOf(l) };
   shiftKeys(b, at);
   l.dur = at;
   project.layers.splice(project.layers.indexOf(l) + 1, 0, b); state.selected = b.id; app.refresh();
