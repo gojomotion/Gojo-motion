@@ -96,12 +96,12 @@ function act(k, down) {
   if (k === 'l' || k === 'r') { held[k] = down; sendMove(); }
   else if (down) send({ t: 'press', k });
 }
-for (const [id, k] of [['bl', 'l'], ['br', 'r'], ['ba', 'a'], ['bj', 'j'], ['bs', 's']]) {
+for (const [id, k] of [['bl', 'l'], ['br', 'r'], ['ba', 'a'], ['bj', 'j'], ['bs', 's'], ['bt', 't']]) {
   const b = $(id);
   b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('down'); act(k, true); };
   b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { b.classList.remove('down'); act(k, false); };
 }
-const KEYS = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'j', w: 'j', ' ': 'j', j: 'a', k: 's' };
+const KEYS = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'j', w: 'j', ' ': 'j', j: 'a', k: 's', l: 't' };
 addEventListener('keydown', e => { if (!e.repeat && KEYS[e.key] && $('game').classList.contains('on')) act(KEYS[e.key], true); });
 addEventListener('keyup', e => { if (KEYS[e.key]) act(KEYS[e.key], false); });
 addEventListener('blur', () => { held.l = held.r = false; sendMove(); });
@@ -150,8 +150,15 @@ function frame(ms) {
     c.fillStyle = i === you ? '#ffd66bcc' : '#0006'; c.beginPath(); c.ellipse(v.x, ARENA.floor + 4, 36, 8, 0, 0, 7); c.fill();
     c.save(); c.translate(v.x, v.y); c.scale(p.face * 1.15, 1.15);
     if (p.hurt > 0) c.globalAlpha = 0.5;
+    if (p.giggle > 0) { c.rotate(Math.sin(t * 38) * 0.16); c.translate(0, -Math.abs(Math.sin(t * 22)) * 8); }
     PAINT[p.char](c, { step: p.walk ? Math.sin(t * 16) * 7 : 0, swing: p.swing > 0 });
+    if (p.tease > 0) { // wiggling fingers
+      c.strokeStyle = '#fff6e0'; c.lineWidth = 4; c.lineCap = 'round';
+      for (let k = 0; k < 4; k++) { const y = -68 + k * 13, w = Math.sin(t * 34 + k * 2) * 8; c.beginPath(); c.moveTo(36, y); c.quadraticCurveTo(48, y - w, 60, y + w); c.stroke(); }
+    }
     c.restore();
+    if (p.giggle > 0) text('HEHE!', v.x + Math.sin(t * 30) * 5, v.y - 218, 30, '#ff9d7a');
+    else if (p.tease > 0 && !(state.p[1 - i].giggle > 0)) text('tickle tickle', v.x, v.y - 218, 22, '#fff6e0');
     if (i === you) text('YOU', v.x, v.y - 190, 20, '#ffd66b');
   });
   for (const s of state.shots) drawShot(c, s, ARENA.floor, t);
