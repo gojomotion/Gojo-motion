@@ -23,7 +23,10 @@ jobs:
           git add -A && git commit -qm status
           git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" check-status
   ios:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-14, macos-latest, macos-15-intel] } # macos-15 has been leaving jobs unclaimed
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

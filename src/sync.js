@@ -3,8 +3,8 @@
 import { uid } from './model.js';
 import { allDocs, getMedia, putMedia, putDoc, deleteProject, currentId, pending, flushNow, reloadCurrent, detach } from './store.js';
 
-/** The deployed Worker (server/). Empty until it exists, which hides sync. */
-export const SERVER = '';
+/** The deployed Worker (server/). */
+export const SERVER = 'https://gojo-sync.gojomotion.workers.dev';
 const CHUNK = 1024 * 1024, ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private window */ } };
