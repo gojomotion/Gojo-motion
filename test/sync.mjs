@@ -10,7 +10,7 @@ async function device(width) {
   const profile = fs.mkdtempSync('/tmp/dev-');
   const open = async () => {
     const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', userDataDir: profile, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], protocolTimeout: 60000 }); browsers.push(b);
-    const p = await b.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept());
+    const p = await b.newPage(); p.on('pageerror', e => errors.push(e.message)); if (process.env.DEBUG) { p.on('response', r => { const q = r.request(); if (r.url().startsWith('http') && q.method() !== 'OPTIONS') console.log('NET', width, q.method(), r.url().replace(server, '').split('?')[0], r.status(), ((Date.now() % 1e6) / 1000).toFixed(1)); }); p.on('requestfailed', q => console.log('NETFAIL', width, q.method(), q.url().split('?')[0], q.failure()?.errorText)); p.on('console', m => console.log('CON', width, m.text().slice(0, 200))); } p.on('dialog', d => d.accept());
     await p.evaluateOnNewDocument(s => { localStorage.setItem('gojo-sync-server', s); localStorage.setItem('gojo-motion-seen-controls', '1'); localStorage.setItem('gojo-motion-lang', 'en'); localStorage.setItem('gojo-motion-version', '99.0.0'); }, server);
     await p.setViewport({ width, height: 844 }); await p.goto(app); await wait(800); return { b, p };
   };
@@ -38,6 +38,7 @@ await phone.p.screenshot({ path: 'test/out/sync-phone.png' });
 is('media arrived whole', await phone.p.evaluate(async () => { const r = await new Promise(res => (indexedDB.open('gojo-motion').onsuccess = e => res(e.target.result))); return new Promise(res => (r.transaction('media').objectStore('media').getAll().onsuccess = e => res(e.target.result.map(f => f.size)))); }), [fs.statSync('test/clip.mp4').size]);
 
 // PC off: the phone adds one, the PC gets it when it opens again.
+await wait(8000); // Chrome writes storage to disk lazily; a harness close right after pairing can lose it
 await pc.b.close();
 await add(phone.p, 'Made on phone');
 await until(() => phone.p.$eval('.syncline', e => e.textContent === 'Synced'), 'phone upload'); await wait(1500);
