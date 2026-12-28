@@ -1,8 +1,9 @@
-# Push a v* tag: builds the Windows installer and the iPhone IPA from that commit and attaches them to a GitHub release.
+# Push a b* tag: one release with all four apps. Windows and iPhone are built here; the Mac zip comes from the `packages`
+# branch and the signed APK from `android-signed` (signed outside the repo).
 name: Release
 on:
   push:
-    tags: ['v*']
+    tags: ['b*']
   workflow_dispatch:
 permissions:
   contents: write
@@ -37,14 +38,24 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { path: files, merge-multiple: true }
+      - name: Add the Mac app and the signed APK
+        env:
+          REPO: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+        run: |
+          git clone -q --depth 1 -b packages "$REPO" mac
+          git clone -q --depth 1 -b android-signed "$REPO" apk
+          grep -q "^$GITHUB_SHA mac=success" mac/status.txt
+          cp mac/GojoMotion-Mac.zip apk/GojoMotion.apk files/
       - name: Create the release
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l files
-          test -f files/GojoMotion-Setup.exe && test -f files/GojoMotion.ipa
-          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion $GITHUB_REF_NAME" --notes "B1 beta build" --latest
+          for f in GojoMotion-Setup.exe GojoMotion.ipa GojoMotion-Mac.zip GojoMotion.apk; do test -s "files/$f"; done
+          rm -f files/GojoMotion.html
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion B1" --notes "Gojo Motion B1, public beta." --latest
+          gh release delete v1.6.0 --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
       - name: Record the result
         if: always()
         run: |

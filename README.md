@@ -9,6 +9,8 @@ MP4 export up to 240 fps and optional HDR (HLG). Everything runs on your device;
     npm run desktop   # dist/GojoMotion-Setup.exe (Windows installer)
     npm test          # end-to-end test in Chrome
 
+Mac, Android and iPhone builds are made by the workflows in `.github/workflows/` (scripts in `mac/`, `android/`, `ios/`).
+
 ## Layout
     src/model.js      project data, keyframes, easing
     src/effects.js    effect registry and presets (add new effects here)
