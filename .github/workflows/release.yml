@@ -20,14 +20,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "dist/GojoMotion-Setup.exe\ndist/GojoMotion.html" }
   iphone:
-    runs-on: ubuntu-latest
+    runs-on: macos-15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: node build.mjs
-      - run: curl -fsSL -o /tmp/old.ipa "https://github.com/${{ github.repository }}/releases/latest/download/GojoMotion.ipa" && sh ios/repack.sh /tmp/old.ipa
+      - run: sh ios/build.sh
       - uses: actions/upload-artifact@v4
         with: { name: iphone, path: dist/GojoMotion.ipa }
   release:
@@ -41,9 +42,10 @@ jobs:
         env:
           REPO: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
         run: |
+          git clone -q --depth 1 -b packages "$REPO" mac
           git clone -q --depth 1 -b android-signed "$REPO" apk
-          curl -fsSL -o files/GojoMotion-Mac.zip "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/GojoMotion-Mac.zip"
-          cp apk/GojoMotion.apk files/
+          grep -q "^$GITHUB_SHA mac=success" mac/status.txt
+          cp mac/GojoMotion-Mac.zip apk/GojoMotion.apk files/
       - name: Create the release
         id: publish
         env:
@@ -53,7 +55,7 @@ jobs:
           for f in GojoMotion-Setup.exe GojoMotion.ipa GojoMotion-Mac.zip GojoMotion.apk; do test -s "files/$f"; done
           rm -f files/GojoMotion.html
           gh release delete "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --yes || true
-          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion B1.1" --notes "Gojo Motion B1.1, public beta. Cubic out curve; Oscillate reworked. The Mac download is still the previous B1 build for now." --latest
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion B1.1" --notes "Gojo Motion B1.1, public beta. Cubic out curve; Oscillate reworked." --latest
           gh release delete v1.6.0 --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
       - name: Record the result
         if: always()
