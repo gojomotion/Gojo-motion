@@ -353,40 +353,21 @@ dialog.sheet{margin:auto auto 0;width:min(560px,100vw);max-width:100vw;border-ra
 .clip u::after { inset: 0; }
 .minigame{display:block;width:100%;max-width:390px;aspect-ratio:260/180;margin:10px auto;border-radius:3px;border:1px solid #2f527a;touch-action:none;cursor:pointer}
 
-/* Timeline in the home screen's colours (purple night, blue, teal, pink), approved by Nate. */
-#app #timeline { background: radial-gradient(100% 120% at 50% 0, #152940 0, #0b0d12 75%); }
-#app #ruler { background: #111f30; border-bottom: 1px solid #2f527a; }
-#app #ruler span { border-left-color: #3f648f; color: #8b98a7; }
-#app .row { border-bottom: 1px solid rgba(108,177,255, .18); }
-#app #transport { background: #141a21; border-top: 1px solid #262f3a; border-bottom: 1px solid #2f527a; }
-#app .clip { background: linear-gradient(180deg, #2f8fff, #3b81d0); border: 1px solid rgba(255,255,255,.14); border-radius:3px; }
-#app .clip.video { background: linear-gradient(180deg, #2f8fff, #3b7bc4); }
-#app .clip.image { background: linear-gradient(180deg, #1fa8d6, #11698f); }
-#app .clip.audio { background: linear-gradient(180deg, #1f9f8a, #14655c); }
-#app .clip.text { background: linear-gradient(180deg, #e0508a, #a12f62); }
-#app .clip.shape { background: linear-gradient(180deg, #4f8aa8, #2f5b75); }
-#app .clip.adjust { background: linear-gradient(180deg, #60748f, #3d4f63); }
-#app .clip.null { background: #3a4755; }
-#app .clip.sel { outline: 2px solid #2f8fff; box-shadow: 0 0 10px rgba(47,143,255, .55); }
-#app .clip em { background: #2f8fff; }
-#app #playhead::after { background: #2f8fff; box-shadow: 0 0 8px #2f8fff; }
-#app #playhead b { background: #12181f; border: 1px solid #2f8fff; color: #2f8fff; box-shadow: 0 0 8px rgba(47,143,255, .5); }
-#app #ruler b.mark { filter: hue-rotate(-12deg) saturate(1.2); }
-#app .eye { background-color: #152940; border: 1px solid #2f527a; color: #e9ecf4; }
-
 /* beat markers rest small and pop on their own frame */
 #app #ruler .mark { top: 10px; width: 7px; clip-path: polygon(0 0, 100% 0, 100% 3px, 2px 8px, 2px 100%, 0 100%); transform-origin: left bottom; transition: transform .08s; }
 #app #ruler .mark.on { transform: scale(1.6); }
 #app #playhead.beat::after { background: #ff2e3e; box-shadow: 0 0 8px #ff2e3e; }
 #app #playhead.beat b { border-color: #ff2e3e; color: #ff5f6d; box-shadow: 0 0 8px rgba(255,46,62, .6); }
 
-/* Blue accent, approved by Nate with square corners: clips, the eye and the time bubble are rectangles again. */
-#app #timeline .clip { border-radius: 3px; }
-#app #timeline .clip.sel { outline-color: #dbecff; box-shadow: 0 0 12px rgba(47,143,255,.9); }
-#app #timeline .eye { border-radius: 3px; }
-#app #timeline .row, #app #timeline .lane { border-bottom-color: transparent; } /* no lines between layers */
-#app #playhead b { border-radius: 3px; box-shadow: 0 0 12px rgba(47,143,255,.95), inset 0 0 6px rgba(47,143,255,.35); }
-#app #playhead.beat b { box-shadow: 0 0 12px rgba(255,46,62,.9), inset 0 0 6px rgba(255,46,62,.35); }
+/* The plain timeline from right after the Alight Motion layout, in blue (Nate). Newer behaviour stays. */
+#app .row, #app .lane { border-bottom-color: transparent; }
+#app .clip.sel { outline: 2px solid #dbe6ff; outline-offset: -2px; }
+#app .clip.sel em { background: #2f8fff; }
+#app .eye { border-radius: 3px; }
+#app #playhead::after { background: #2f8fff; box-shadow: 0 0 8px #2f8fff; }
+#app #playhead b { background: #2f8fff; color: #fff; border-radius: 3px; box-shadow: 0 0 8px rgba(47,143,255,.8); }
+#app #playhead.beat::after { background: #ff2e3e; box-shadow: 0 0 8px #ff2e3e; }
+#app #playhead.beat b { background: #ff2e3e; color: #fff; box-shadow: 0 0 8px rgba(255,46,62,.8); }
 
 /* Light mode: the same layout and accent colours on pale surfaces. Dark stays the default. */
 :root[data-theme=light] { color-scheme: light; --bg: #f3f4f9; --panel: #ffffff; --line: #d3dbe4; --text: #171d24; --dim: #586675; }
@@ -398,13 +379,12 @@ dialog.sheet{margin:auto auto 0;width:min(560px,100vw);max-width:100vw;border-ra
 :root[data-theme=light] #app #inspector { background: #fafbfd; border-left-color: #d3dbe4; }
 :root[data-theme=light] #rail, :root[data-theme=light] #app .fx, :root[data-theme=light] #app .xf { background: #eceef5; border-color: #cbd4de; }
 :root[data-theme=light] #app #transport { background: #ffffff; border-top-color: #d3dbe4; border-bottom-color: #bcd4f0; }
-:root[data-theme=light] #app #timeline { background: radial-gradient(100% 120% at 50% 0, #e3f0ff 0, #f3f4f9 75%); }
-:root[data-theme=light] #app #ruler { background: #e2eefb; border-bottom-color: #bcd4f0; }
-:root[data-theme=light] #app #ruler span { border-left-color: #9ebde0; color: #586675; }
+:root[data-theme=light] #app #timeline { background: #e9ebf1; }
+:root[data-theme=light] #app #ruler { background: #dfe2ea; border-bottom-color: #cbd0de; }
+/* */:root[data-theme=light] #app #ruler span { border-left-color: #9ebde0; color: #586675; }
 :root[data-theme=light] #app .clip { color: #fff; }
 :root[data-theme=light] #app #timeline .clip.sel { outline-color: #143e6e; }
 :root[data-theme=light] #app #playhead b, :root[data-theme=light] #app #playhead::before { background: #ffffff; color: #2a74c9; }
-:root[data-theme=light] #app #playhead.beat b { color: #c4101f; }
 :root[data-theme=light] #app .eye { background-color: #ffffff; border-color: #bcd4f0; color: #171d24; }
 :root[data-theme=light] #app #layerbar button.on { color: #2a74c9; }
 :root[data-theme=light] #app .tiles button, :root[data-theme=light] #app .amrow button, :root[data-theme=light] #app .cuts button, :root[data-theme=light] .menu button, :root[data-theme=light] #app>header button:hover, :root[data-theme=light] #app #transport button:hover { background: #e4e7f0; }

@@ -18,10 +18,10 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "2.11.0.0"
+VIProductVersion "2.12.0.0"
 VIAddVersionKey "ProductName" "Gojo Motion"
 VIAddVersionKey "FileDescription" "Gojo Motion Setup"
-VIAddVersionKey "FileVersion" "B2.11"
+VIAddVersionKey "FileVersion" "B2.12"
 VIAddVersionKey "LegalCopyright" "Gojo Motion"
 
 Var Browser
