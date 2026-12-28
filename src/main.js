@@ -1,3 +1,4 @@
+import { exportGame } from './game.js';
 import { showTouches } from './touches.js';
 import { drawLayerBar, addSheet, wide } from './am.js';
 import { bindPreview, pinching } from './pinch.js';
@@ -457,16 +458,17 @@ $('exportBtn').onclick = () => {
 
 async function runExport(opts) {
   const bar = h('progress', { max: 1, value: 0 }), pct = h('p', {}, 'Starting…'), abort = new AbortController();
-  modal.replaceChildren(h('h2', {}, 'Exporting'), bar, pct, h('p', {}, 'Keep this tab open and the screen on.'),
-    h('div', { class: 'actions' }, h('button', { onclick: () => abort.abort() }, 'Cancel')));
+  const game = exportGame();
+  modal.replaceChildren(...[h('h2', {}, 'Exporting'), bar, pct, game?.el, h('p', {}, 'Keep this tab open and the screen on.'),
+    h('div', { class: 'actions' }, h('button', { onclick: () => abort.abort() }, 'Cancel'))].filter(Boolean));
   exporting = abort;
   try {
-    const out = await exportVideo({ ...opts, signal: abort.signal, onProgress: p => { bar.value = p; pct.textContent = `${Math.round(p * 100)}%`; } });
+    const out = await exportVideo({ ...opts, signal: abort.signal, busy: game?.busy, onProgress: p => { bar.value = p; pct.textContent = `${Math.round(p * 100)}%`; } });
     showResult(out);
   } catch (e) {
     console.error(e);
     modal.replaceChildren(h('h2', {}, abort.signal.aborted ? 'Export cancelled' : 'Export failed'), h('p', {}, e.message), h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Close')));
-  } finally { exporting = null; dirty = true; }
+  } finally { game?.stop(); exporting = null; dirty = true; }
 }
 let resultUrl;
 function showResult(out) {

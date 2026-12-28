@@ -351,3 +351,31 @@ dialog.sheet{margin:auto auto 0;width:min(560px,100vw);max-width:100vw;border-ra
 #app #rows { margin-top: 22px; }
 /* a diamond answers only on itself */
 .clip u::after { inset: 0; }
+.minigame{display:block;width:100%;max-width:390px;aspect-ratio:260/180;margin:10px auto;border-radius:12px;border:1px solid #3b2f7a;touch-action:none;cursor:pointer}
+
+/* Timeline in the home screen's colours (purple night, blue, teal, pink), approved by Nate. */
+#app #timeline { background: radial-gradient(100% 120% at 50% 0, #1b1540 0, #0b0d12 75%); }
+#app #ruler { background: #141130; border-bottom: 1px solid #3b2f7a; }
+#app #ruler span { border-left-color: #4a3f8f; color: #8b93a7; }
+#app .row { border-bottom: 1px solid rgba(124, 108, 255, .18); }
+#app #transport { background: #141821; border-top: 1px solid #262c3a; border-bottom: 1px solid #3b2f7a; }
+#app .clip { background: linear-gradient(180deg, #5b8cff, #3b5fd0); border: 1px solid rgba(255,255,255,.14); border-radius: 8px; }
+#app .clip.video { background: linear-gradient(180deg, #5b8cff, #3b4fc4); }
+#app .clip.image { background: linear-gradient(180deg, #6a5ae0, #46389f); }
+#app .clip.audio { background: linear-gradient(180deg, #1f9f8a, #14655c); }
+#app .clip.text { background: linear-gradient(180deg, #e0508a, #a12f62); }
+#app .clip.shape { background: linear-gradient(180deg, #8b5cf6, #5b34b8); }
+#app .clip.adjust { background: linear-gradient(180deg, #a04bc0, #6b2a85); }
+#app .clip.null { background: #3a3f55; }
+#app .clip.sel { outline: 2px solid #2ee6c5; box-shadow: 0 0 10px rgba(46, 230, 197, .55); }
+#app .clip em { background: #2ee6c5; }
+#app #playhead::after { background: #2ee6c5; box-shadow: 0 0 8px #2ee6c5; }
+#app #playhead b { background: #12151f; border: 1px solid #2ee6c5; color: #2ee6c5; box-shadow: 0 0 8px rgba(46, 230, 197, .5); }
+#app #ruler b.mark { filter: hue-rotate(-12deg) saturate(1.2); }
+#app .eye { background-color: #1b1540; border: 1px solid #3b2f7a; color: #e9ecf4; }
+
+/* beat markers rest small and pop on their own frame */
+#app #ruler .mark { top: 10px; width: 7px; clip-path: polygon(0 0, 100% 0, 100% 3px, 2px 8px, 2px 100%, 0 100%); transform-origin: left bottom; transition: transform .08s; }
+#app #ruler .mark.on { transform: scale(1.6); }
+#app #playhead.beat::after { background: #ff2e3e; box-shadow: 0 0 8px #ff2e3e; }
+#app #playhead.beat b { border-color: #ff2e3e; color: #ff5f6d; box-shadow: 0 0 8px rgba(255, 46, 62, .6); }

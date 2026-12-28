@@ -75,7 +75,7 @@ async function mixAudio(duration) {
   return ctx.startRendering();
 }
 
-export async function exportVideo({ fps = 60, res = 1080, quality = 'max', hdr = false, white = 0.9, onProgress = () => {}, signal } = {}) {
+export async function exportVideo({ fps = 60, res = 1080, quality = 'max', hdr = false, white = 0.9, onProgress = () => {}, signal, busy = () => false } = {}) {
   if (typeof VideoEncoder === 'undefined') throw new Error('This browser cannot encode video. Update it, or use Chrome or Edge on the PC.');
   const duration = projectEnd();
   if (!duration) throw new Error('Add a clip first.');
@@ -153,6 +153,7 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'max', hdr =
         while (encoder.encodeQueueSize > 4 && !encodeError) await new Promise(r => setTimeout(r, 4));
       } else await video.add(T, 1 / fps);
       if (i % 6 === 0) { onProgress(i / total); await new Promise(r => setTimeout(r, 0)); }
+      else if (busy()) await breathe(); // lets a tap through to the export-screen game, at next to no cost
     }
     if (encoder) { await encoder.flush(); await pending; encoder.close(); if (encodeError) throw encodeError; }
     await output.finalize();
@@ -161,6 +162,9 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'max', hdr =
   onProgress(1);
   return { blob: new Blob([output.target.buffer], { type: clear ? 'video/webm' : 'video/mp4' }), width, height, fps, frames: total, codecLabel };
 }
+
+/** Yields to waiting input without the 4 ms a timer would cost. */
+const breathe = () => new Promise(resolve => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); resolve(); }; c.port2.postMessage(0); });
 
 /** Recovers transparency: render over black and over white; where they differ, the frame is see-through. */
 function createCutout(width, height) {

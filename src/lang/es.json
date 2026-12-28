@@ -312,5 +312,8 @@
   "No more quality setting: exports match your clip automatically": "Ya no hay ajuste de calidad: la exportación iguala tu clip automáticamente",
   "A picture can be the project background": "Una imagen puede ser el fondo del proyecto",
   "Picture…": "Imagen…",
-  "Picture": "Imagen"
+  "Picture": "Imagen",
+  "New timeline colors": "Nuevos colores en la línea de tiempo",
+  "Beat markers pop and the playhead turns red on the beat": "Los marcadores saltan y el cabezal se pone rojo en el ritmo",
+  "A mini game to play while you export": "Un minijuego mientras exportas"
 }

@@ -102,7 +102,7 @@ export function drawTimeline(app) {
   const len = 60 / project.bpm;
   if (!allMarkers().length && len * z > 5) for (let t = project.beatOffset; t <= span(); t += len) ruler.push(h('i', { style: `left:${t * z}px` }));
   const marks = allMarkers();
-  for (const m of marks) ruler.push(h('b', { class: 'mark', style: `left:${m * z}px` }));
+  for (const m of marks) ruler.push(h('b', { class: 'mark', 'data-at': m, style: `left:${m * z}px` }));
   $('ruler').replaceChildren(...ruler);
   $('rows').style.backgroundImage = ''; 
   const lines = marks.map(m => h('div', { class: 'markline', style: `left:${m * z}px` }));
@@ -143,6 +143,11 @@ export function drawPlayhead() {
   const line = head.getBoundingClientRect(), mid = line.left + line.width / 2;
   for (const key of $('rows').querySelectorAll('u')) { const r = key.getBoundingClientRect(); key.classList.toggle('under', !head.hidden && Math.abs(r.left + r.width / 2 - mid) < Math.max(0.6, state.zoom / 120)); }
   head.querySelector('b').textContent = stamp(state.time);
+  // as in Alight Motion: on a beat marker's own frame the flag pops and the whole playhead turns red
+  const near = state.playing ? 1 / 40 : Math.max(0.6 / state.zoom, 1 / 120);
+  let onBeat = false;
+  for (const flag of $('ruler').querySelectorAll('.mark')) { const hit = Math.abs(flag.dataset.at - state.time) < near; flag.classList.toggle('on', hit); onBeat ||= hit; }
+  head.classList.toggle('beat', onBeat);
 }
 
 /**

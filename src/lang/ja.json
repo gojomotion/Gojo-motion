@@ -317,5 +317,8 @@
   "No more quality setting: exports match your clip automatically": "品質設定はなくなりました：書き出しは自動でクリップに合わせます",
   "A picture can be the project background": "画像をプロジェクトの背景にできます",
   "Picture…": "画像…",
-  "Picture": "画像"
+  "Picture": "画像",
+  "New timeline colors": "タイムラインの新しい配色",
+  "Beat markers pop and the playhead turns red on the beat": "ビートの上でマーカーが大きくなり、再生ヘッドが赤くなります",
+  "A mini game to play while you export": "書き出し中に遊べるミニゲーム"
 }
