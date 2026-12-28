@@ -45,7 +45,7 @@ export async function showHome({ onOpen, onError }) {
       h('button', { onclick: () => file.click() }, 'Import project'), file,
       ),
     h('div', { class: 'hometools' },
-      [['interpolate', '≫', 'Interpolate frames'], ['upscale', '⤢', 'Upscale quality'], ['hdr', '☀', 'HDR method']].map(([id, glyph, name]) =>
+      [['upscale', '⤢', 'Upscale quality'], ['interpolate', '≫', 'Interpolate frames'], ['hdr', '☀', 'HDR method']].map(([id, glyph, name]) =>
         h('button', { 'data-ai': id, onclick: () => openTool(id) }, h('b', {}, glyph), name))),
     h('div', { class: 'homemain' }, create, h('button', { 'data-ai': 'fps', onclick: () => openTool('fps') }, 'FPS method')),
     list);
