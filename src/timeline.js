@@ -255,20 +255,23 @@ export function bindScrub(app) {
   };
   $('ruler').onpointerdown = scrub($('ruler'), true);
   head.querySelector('b').onpointerdown = scrub(head.querySelector('b'), false, () => app.toggleMarker()); // tapping the knob drops a marker
-  // Empty track space: a tap jumps there and deselects, a drag pans the view (fingers pan it natively).
+  // Empty track space: a tap deselects and leaves the playhead where it is (only the ruler, the playhead and a phone
+  // swipe move it). A mouse drag pans the view; fingers pan it natively.
+  let press = null;
   $('tl').onpointerdown = e => {
+    press = null;
     if (e.button !== 0 || e.target.closest('.clip, .key, .lane, .eye, #ruler')) return;
     document.activeElement?.blur();
-    const from = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft }, mouse = e.pointerType === 'mouse';
-    const move = ev => { if (mouse) scroller.scrollLeft = from.left - (ev.clientX - from.x); };
-    const done = ev => {
-      removeEventListener('pointermove', move); removeEventListener('pointerup', done); removeEventListener('pointercancel', done);
-      if (ev.type === 'pointerup' && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 4) {
-        app.pause(); app.seek(timeAt(ev.clientX));
-        if (state.selected) { state.selected = null; app.refresh(); }
-      }
-    };
+    const from = press = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft, mouse: e.pointerType === 'mouse', dragged: false };
+    if (!from.mouse) return;
+    const move = ev => { if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) >= 6) from.dragged = true; if (from.dragged) scroller.scrollLeft = from.left - (ev.clientX - from.x); };
+    const done = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', done); removeEventListener('pointercancel', done); };
     addEventListener('pointermove', move); addEventListener('pointerup', done); addEventListener('pointercancel', done);
+  };
+  // "click" rather than a pixel count on pointerup: a finger tap that wobbles is still a tap, and a swipe never clicks
+  $('tl').onclick = () => {
+    const tap = press && !press.dragged; press = null;
+    if (tap && state.selected) { state.selected = null; app.refresh(); }
   };
   // Swiping the phone timeline moves through the video.
   scroller.onscroll = () => {

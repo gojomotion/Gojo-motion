@@ -1,3 +1,4 @@
+import { showTouches } from './touches.js';
 import { drawLayerBar, addSheet, wide } from './am.js';
 import { bindPreview, pinching } from './pinch.js';
 import { onRemoteChange, start as startSync } from './sync.js';
@@ -8,9 +9,9 @@ import { showHome, homeOpen, refreshHome } from './home.js';
 import { freezeFrame } from './freeze.js';
 import { toggleMarker, nextMarker, previousMarker, detectBeats, audioOf } from './markers.js';
 import { shapeSource } from './shapes.js';
-import { importFile, elementFor, textSource, audioCtx, onFontReady } from './media.js';
+import { importFile, elementFor, textSource, audioCtx, onFontReady, voiceFor, hushVoices } from './media.js';
 import { createRenderer } from './renderer.js';
-import { exportVideo, imageSource, outputSize, hdrCodec } from './export.js';
+import { exportVideo, imageSource, outputSize } from './export.js';
 import { drawInspector, syncInspector, selected, h } from './inspector.js';
 import { editingPivot } from './transform.js';
 import { popup, layerMenu, copyEffects, pasteEffects, hasEffects, hasLayer, copyLayer, pasteLayer , presetMenu } from './menu.js';
@@ -38,25 +39,29 @@ function source(l) {
 // so while one is audible the timeline follows it, and the others are only moved if they are far off.
 function syncMedia(now) {
   let master = null;
+  hushVoices(new Set(project.layers.map(l => l.id)));
   for (const l of project.layers) {
     if (l.type !== 'video' && l.type !== 'audio') continue;
-    const el = elementFor(l, () => (dirty = true)), on = activeAt(l, state.time), rate = speedOf(l), want = l.inPoint + Math.max(0, state.time - l.start) * rate;
-    if (el.playbackRate !== rate) { el.preservesPitch = false; el.playbackRate = rate; } // pitch follows speed, as in the export
+    const el = elementFor(l, () => (dirty = true)), voice = voiceFor(l), on = activeAt(l, state.time), rate = speedOf(l), want = l.inPoint + Math.max(0, state.time - l.start) * rate;
     const volume = Math.min(1, Math.max(0, valueAt(l.volume, Math.max(0, state.time - l.start))));
-    el.volume = volume;
-    el.muted = isHidden(l) || volume === 0;
-    if (state.playing && on) {
-      const drift = el.currentTime - want;
-      if (el.paused) { if (Math.abs(drift) > 0.05) el.currentTime = want; el.play().catch(() => {}); }
-      else if (!el.seeking && el.readyState >= 3) {
-        if (Math.abs(drift) > (el.muted ? 0.25 : 0.75)) el.currentTime = want;
-        else if (!el.muted && (!master || l.type === 'audio')) master = { drift: drift / rate };
+    // with a sound effect on, the picture element is silent and the processed copy does the talking
+    for (const [m, silent] of voice ? [[el, true], [voice, false]] : [[el, false]]) {
+      if (m.playbackRate !== rate) { m.preservesPitch = false; m.playbackRate = rate; } // pitch follows speed, as in the export
+      m.volume = volume;
+      m.muted = silent || isHidden(l) || volume === 0;
+      if (state.playing && on) {
+        const drift = m.currentTime - want;
+        if (m.paused) { if (Math.abs(drift) > 0.05) m.currentTime = want; m.play().catch(() => {}); }
+        else if (!m.seeking && m.readyState >= 3) {
+          if (Math.abs(drift) > (m.muted ? 0.25 : 0.75)) m.currentTime = want;
+          else if (!m.muted && (!master || l.type === 'audio')) master = { drift: drift / rate };
+        }
+      } else {
+        if (!m.paused) m.pause();
+        const soon = state.playing && l.start > state.time && l.start - state.time < 1; // cue the next clip so it starts on time
+        const at = soon ? l.inPoint : want;
+        if ((on || soon) && Math.abs(m.currentTime - at) > 0.02 && !m.seeking) m.currentTime = at;
       }
-    } else {
-      if (!el.paused) el.pause();
-      const soon = state.playing && l.start > state.time && l.start - state.time < 1; // cue the next clip so it starts on time
-      const at = soon ? l.inPoint : want;
-      if ((on || soon) && Math.abs(el.currentTime - at) > 0.02 && !el.seeking) el.currentTime = at;
     }
   }
   if (master && now) clockStart -= master.drift * 100; // ease the picture a tenth of the way to the sound each frame
@@ -160,7 +165,7 @@ app.findBeats = findBeats;
 app.extractAudio = l => {
   const volume = l.volume;
   app.snapshot(); l.volume = 0;
-  const audio = newLayer('audio', { assetId: l.assetId, name: `Audio from ${l.name}`, start: l.start, dur: l.dur, inPoint: l.inPoint, speed: speedOf(l), volume: structuredClone(volume) });
+  const audio = newLayer('audio', { assetId: l.assetId, name: `Audio from ${l.name}`, start: l.start, dur: l.dur, inPoint: l.inPoint, speed: speedOf(l), volume: structuredClone(volume), voice: l.voice, voiceAmount: l.voiceAmount });
   project.layers.splice(project.layers.indexOf(l), 0, audio); state.selected = audio.id; app.refresh();
 };
 $('extract').onclick = () => {
@@ -398,29 +403,23 @@ $('exportBtn').onclick = () => {
   app.pause();
   const fps = pick('120', [['30', '30 fps'], ['60', '60 fps'], ['120', '120 fps'], ['240', '240 fps (big file, slow export)'], ['custom', 'Custom…']]);
   const res = pick('1080', [['1080', '1080p'], ['720', '720p']]);
-  const quality = pick('high', [['standard', 'Standard'], ['high', 'High'], ['max', 'Max']]);
-  const range = pick('sdr', [['sdr', 'Normal (plays everywhere)'], ['hdr', 'HDR (HLG)']]);
-  const white = pick('0.9', [['0.75', 'Standard'], ['0.9', 'Bright'], ['1', 'Max bright']]);
+  const quality = pick('max', [['standard', 'Standard'], ['high', 'High'], ['max', 'Max']]);
   const custom = h('input', { type: 'number', min: 0, max: 240, step: 10, value: 150, 'aria-label': 'Custom frame rate' });
   const customRow = field('Frames per second (1-240)', custom), rate = () => (fps.value === 'custom' ? Math.min(240, Math.max(1, Math.round(+custom.value) || 60)) : +fps.value);
-  const whiteRow = field('HDR brightness', white), note = h('p', {}, '');
+  const note = h('p', {}, '');
   const start = h('button', { class: 'primary' }, 'Export');
-  const update = async () => {
+  const update = () => {
     customRow.style.display = fps.value === 'custom' ? '' : 'none';
-    const hdr = range.value === 'hdr'; whiteRow.style.display = hdr ? '' : 'none';
-    const { width, height } = outputSize(+res.value), c = hdr && await hdrCodec(width, height, rate());
+    const { width, height } = outputSize(+res.value);
     const small = Math.min(width, height) < +res.value ? ' (your project is smaller than this, so it keeps its own size)' : '';
-    const see = project.background === 'transparent';
-    note.textContent = !hdr && see ? `${width}x${height} WebM with a transparent background${small}. MP4 cannot be transparent; editors open WebM, phone photo apps may not.`
-      : !hdr ? `${width}x${height} MP4${small}. Shakes and blur are rendered fresh for every frame.`
-      : c ? `${width}x${height}, ${c.label}. The preview stays normal brightness; the HDR shows on an HDR screen.`
-        : 'This browser cannot encode 10-bit HDR. Use Chrome or Edge on the PC, or export Normal.';
-    start.disabled = !projectEnd() || (hdr && !c);
+    note.textContent = project.background === 'transparent' ? `${width}x${height} WebM with a transparent background${small}. MP4 cannot be transparent; editors open WebM, phone photo apps may not.`
+      : `${width}x${height} MP4${small}. Shakes and blur are rendered fresh for every frame.`;
+    start.disabled = !projectEnd();
   };
-  range.onchange = fps.onchange = res.onchange = update;
+  fps.onchange = res.onchange = update;
   custom.onchange = () => { custom.value = rate(); update(); }; // never shows more than the 240 cap
-  start.onclick = () => runExport({ fps: rate(), res: +res.value, quality: quality.value, hdr: range.value === 'hdr', white: +white.value });
-  modal.replaceChildren(h('h2', {}, 'Export'), field('Frame rate', fps), customRow, field('Resolution', res), field('Quality', quality), field('Color', range), whiteRow, note,
+  start.onclick = () => runExport({ fps: rate(), res: +res.value, quality: quality.value });
+  modal.replaceChildren(h('h2', {}, 'Export'), field('Frame rate', fps), customRow, field('Resolution', res), field('Quality', quality), note,
     h('div', { class: 'actions' }, h('button', { onclick: () => modal.close() }, 'Cancel'), start));
   update(); modal.showModal();
 };
@@ -479,3 +478,4 @@ startSync();
 if (storedLang()) firstLaunch();
 else chooseLanguage({ first: true }); // before anything else; the page reloads once chosen
 window.gojo = { project, state, assets, app, exportVideo, packProject, openProject };
+showTouches();

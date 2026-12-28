@@ -2,7 +2,7 @@
 import { h } from './inspector.js';
 
 /** The version name people see. package.json keeps a numeric version for update checks. */
-export const RELEASE = 'Gojo Motion B2.4 (public beta)';
+export const RELEASE = 'Gojo Motion B2.5 (public beta)';
 export const RELEASES = 'https://github.com/gojomotion/Gojo-motion/releases/latest/download/';
 export const SITE = 'https://gojomotion.github.io/Gojo-motion/';
 
@@ -12,8 +12,11 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
-  'White playhead with a time bubble, and red flags for beat markers',
-  'Previous and next marker buttons on phones',
+  'Audio effects: underwater, echo, voice filters and more',
+  'Tapping clips or empty space no longer moves the playhead',
+  'Exports keep your colors, and Quality starts at Max',
+  'HDR now lives only in HDR method',
+  'Phones show a dot where you touch',
 ];
 
 const LAST = 'gojo-motion-version', SNOOZE = 'gojo-motion-update-later', DAY = 24 * 3600e3;

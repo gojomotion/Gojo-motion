@@ -1,5 +1,6 @@
 // Importing files and turning layers into drawable sources.
 import { assets, uid, project } from './model.js';
+import { voiced, voiceKey, wav } from './audiofx.js';
 
 export const audioCtx = () => (audioCtx.ctx ??= new AudioContext());
 const once = (el, ev) => new Promise((res, rej) => { el.addEventListener(ev, res, { once: true }); el.addEventListener('error', () => rej(new Error('This browser cannot open that file.')), { once: true }); });
@@ -32,6 +33,21 @@ export function elementFor(layer, onFrame) {
   }
   return el;
 }
+
+// A layer with a sound effect plays a processed copy of its sound next to its (then silent) picture element.
+const voices = new Map(); // layer id -> {key, el}
+export function voiceFor(layer) {
+  const a = assets.get(layer.assetId), key = a?.audioBuffer ? voiceKey(layer) : '';
+  let v = voices.get(layer.id);
+  if (v && v.key !== `${a?.id}|${key}`) { v.el.pause(); URL.revokeObjectURL(v.el.src); voices.delete(layer.id); v = null; }
+  if (!v && key) {
+    const el = new Audio(URL.createObjectURL(wav(voiced(a, layer)))); el.preload = 'auto'; el.load();
+    voices.set(layer.id, (v = { key: `${a.id}|${key}`, el }));
+  }
+  return v?.el ?? null;
+}
+/** Silence the processed copies of layers that are gone. */
+export function hushVoices(keep) { for (const [id, v] of voices) if (!keep.has(id)) { v.el.pause(); URL.revokeObjectURL(v.el.src); voices.delete(id); } }
 
 export const SYSTEM_FONTS = ['Impact', 'Arial Black', 'Georgia', 'Times New Roman', 'Courier New', 'Trebuchet MS', 'Verdana', 'Comic Sans MS'];
 const faces = new Map(); // imported font name -> 'loading' | 'ready'

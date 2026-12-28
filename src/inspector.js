@@ -1,4 +1,5 @@
 // Right-hand (desktop) / bottom (phone) panel for the selected layer.
+import { VOICES } from './audiofx.js';
 import { project, assets, state, TRANSFORM, BLENDS, uid, valueAt, keyIndex, isKeyed, setValue, toggleKey, CURVES, curveName, bounceOf, speedOf } from './model.js';
 import { EFFECTS } from './effects.js';
 import { openLibrary, remember } from './library.js';
@@ -57,7 +58,7 @@ let section = null, sectionLayer = null; // which tool of the selected layer is 
 export const syncInspector = () => syncers.forEach(f => f());
 
 /** Order of the layer tools, as Alight Motion lays them out. */
-const AM_ORDER = ['fill', 'blend', 'transform', 'shape', 'text', 'effects', 'audio'];
+const AM_ORDER = ['fill', 'blend', 'transform', 'shape', 'text', 'effects', 'audio', 'voice'];
 export { getSection as section };
 const getSection = () => section;
 export const closeSection = () => { section = null; };
@@ -159,7 +160,7 @@ export function drawInspector(root, app) {
   const tools = [
     visual && ['transform', 'Move & Transform', '✥'], visual && ['effects', `Effects${l.effects.length ? ` (${l.effects.length})` : ''}`, '✦'],
     visual && l.type !== 'null' && ['blend', 'Blending & Opacity', '◑'], l.type === 'text' && ['text', 'Text', 'T'], l.type === 'shape' && ['fill', 'Color & Fill', '◍'], l.type === 'shape' && ['shape', 'Shape Options', '◯'],
-    hasSound && ['audio', 'Audio & Beats', '♪'], (l.type === 'video' || l.type === 'audio') && ['speed', 'Speed', '◔'],
+    hasSound && ['audio', 'Audio & Beats', '♪'], hasSound && ['voice', 'Audio Effects', '≈'], (l.type === 'video' || l.type === 'audio') && ['speed', 'Speed', '◔'],
   ].filter(Boolean);
   const open = id => { section = id; app.refresh(); root.scrollTop = 0; };
   if (section && !tools.some(t => t[0] === section)) section = null;
@@ -270,6 +271,14 @@ export function drawInspector(root, app) {
       (count > 0 || project.markers?.length > 0) && h('button', { onclick: () => { app.snapshot(); project.markers = []; project.layers.forEach(x => delete x.beats); app.refresh(); } }, 'Remove all markers')),
     count > 0 && h('p', { class: 'beatcount' }, `${count} beats marked. Beat Shake, Zoom Pulse and Beat Flash hit on them.`),
     ...prop(l, { key: 'volume', name: 'Volume (0 to 1)', min: 0, max: 1, step: 0.01 }));
+  }
+  if (section === 'voice') {
+    const current = l.voice ?? 'none';
+    root.append(h('h3', {}, 'Audio effects'), h('div', { class: 'blends voices' }, VOICES.map(([id, name]) => h('button', { 'data-voice': id, class: current === id ? 'on' : '',
+      onclick: () => { app.snapshot(); if (id === 'none') delete l.voice; else l.voice = id; app.pause(); app.refresh(); if (id !== 'none') app.play(); } }, name))));
+    if (current !== 'none') root.append(h('div', { class: 'prop' }, h('span', {}, 'Strength'), h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: l.voiceAmount ?? 1, 'aria-label': 'Strength',
+      onchange: e => { app.snapshot(); l.voiceAmount = +e.target.value; app.refresh(); } })));
+    root.append(h('p', { class: 'hint' }, 'Applies to this clip, in the preview and the export. Split the clip to use it on just one part.'));
   }
   root.scrollTop = scroll;
 }

@@ -1,4 +1,5 @@
 // Frame-exact render to MP4: every output frame is composited on its own, at any frame rate.
+import { voiced } from './audiofx.js';
 import { Input, BlobSource, ALL_FORMATS, CanvasSink, Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource,
   EncodedVideoPacketSource, EncodedPacket, canEncodeAudio, canEncodeVideo, QUALITY_HIGH } from 'mediabunny';
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
@@ -7,6 +8,7 @@ import { textSource } from './media.js';
 import { shapeSource } from './shapes.js';
 import { createRenderer } from './renderer.js';
 import { createHlgConverter, HLG_COLOR } from './hlg.js';
+import { createSdrConverter, sdrCodec, SDR_COLOR } from './sdr.js';
 
 const HDR_CODECS = [['hevc', 'hvc1.2.4.L153.B0', 'HEVC 10-bit'], ['vp9', 'vp09.02.51.10.01.09.18.09.00', 'VP9 10-bit']];
 const PQ_CODECS = [['hevc', 'hvc1.2.4.L153.B0', 'HEVC 10-bit'], ['vp9', 'vp09.02.51.10.01.09.16.09.00', 'VP9 10-bit']];
@@ -62,7 +64,7 @@ async function mixAudio(duration) {
   const ctx = new OfflineAudioContext(2, Math.ceil(duration * 48000), 48000);
   for (const l of layers) {
     const src = ctx.createBufferSource(), gain = ctx.createGain();
-    src.buffer = assets.get(l.assetId).audioBuffer; for (let t = 0; t < l.dur; t += 1 / 60) gain.gain.setValueAtTime(Math.min(1, Math.max(0, valueAt(l.volume, t))), l.start + t);
+    src.buffer = voiced(assets.get(l.assetId), l); for (let t = 0; t < l.dur; t += 1 / 60) gain.gain.setValueAtTime(Math.min(1, Math.max(0, valueAt(l.volume, t))), l.start + t);
     src.connect(gain).connect(ctx.destination); src.playbackRate.value = speedOf(l); src.start(l.start, l.inPoint, l.dur * speedOf(l));
   }
   return ctx.startRendering();
@@ -82,30 +84,35 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
 
   const output = new Output({ format: clear ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
   let video, encoder, convert, pixels, codecLabel = 'H.264', encodeError = null, pending = Promise.resolve();
-  if (hdr) {
-    const c = await hdrCodec(width, height, fps);
-    if (!c) throw new Error('HDR export needs a 10-bit encoder, which this browser does not have. Try Chrome or Edge on the PC.');
-    codecLabel = `HDR HLG, ${c.label}`;
-    video = new EncodedVideoPacketSource(c.codec);
+  // Frames we convert ourselves go straight to the encoder; its packets are labelled with the colours we used.
+  const direct = (codec, color, config) => {
+    video = new EncodedVideoPacketSource(codec);
     encoder = new VideoEncoder({
       output: (chunk, meta) => {
-        if (meta?.decoderConfig) meta = { ...meta, decoderConfig: { ...meta.decoderConfig, colorSpace: HLG_COLOR } };
+        if (meta?.decoderConfig) meta = { ...meta, decoderConfig: { ...meta.decoderConfig, colorSpace: color } };
         const packet = EncodedPacket.fromEncodedChunk(chunk);
         pending = pending.then(() => video.add(packet, meta)).catch(e => { encodeError = e; });
       },
       error: e => { encodeError = e; },
     });
-    encoder.configure({ codec: c.str, width, height, bitrate, framerate: fps });
-    convert = createHlgConverter(width, height, white); pixels = new Uint8Array(width * height * 4);
+    encoder.configure(config);
+    pixels = new Uint8Array(width * height * 4);
+  };
+  if (hdr) {
+    const c = await hdrCodec(width, height, fps);
+    if (!c) throw new Error('HDR export needs a 10-bit encoder, which this browser does not have. Try Chrome or Edge on the PC.');
+    codecLabel = `HDR HLG, ${c.label}`;
+    direct(c.codec, HLG_COLOR, { codec: c.str, width, height, bitrate, framerate: fps });
+    convert = createHlgConverter(width, height, white);
   } else if (clear) {
     if (!(await canEncodeVideo('vp9', { width, height, bitrate }))) throw new Error('This device cannot export transparency. Pick a background colour under Project.');
     codecLabel = 'VP9, transparent';
     video = new CanvasSource(cutout.canvas, { codec: 'vp9', bitrate, keyFrameInterval: 2, alpha: 'keep' });
   } else {
-    const opts = { codec: 'avc', bitrate, keyFrameInterval: 2 };
-    if (fps > 60 && width * height > 1280 * 720) opts.fullCodecString = 'avc1.640034';
-    if (!(await canEncodeVideo('avc', { width, height, bitrate }))) throw new Error('This device cannot encode H.264 at this size. Try 720p.');
-    video = new CanvasSource(canvas, opts);
+    const config = await sdrCodec(width, height, fps, bitrate);
+    if (!config) throw new Error('This device cannot encode H.264 at this size. Try 720p.');
+    direct('avc', SDR_COLOR, config);
+    convert = createSdrConverter(width, height);
   }
   output.addVideoTrack(video, { frameRate: fps });
 
@@ -130,16 +137,16 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
       const source = l => l.type === 'video' ? frames.get(l.id) : l.type === 'text' ? textSource(l) : l.type === 'shape' ? shapeSource(l) : imageSource(l);
       if (clear) cutout.draw(renderer, () => renderer.render(T, scale, source, project, '#000000'), () => renderer.render(T, scale, source, project, '#ffffff'));
       else renderer.render(T, scale, source);
-      if (hdr) {
+      if (encoder) {
         renderer.readPixels(pixels);
-        const frame = new VideoFrame(convert(pixels), { format: 'I420P10', codedWidth: width, codedHeight: height,
-          timestamp: Math.round(T * 1e6), duration: Math.round(1e6 / fps), colorSpace: HLG_COLOR });
+        const frame = new VideoFrame(convert(pixels), { format: hdr ? 'I420P10' : 'I420', codedWidth: width, codedHeight: height,
+          timestamp: Math.round(T * 1e6), duration: Math.round(1e6 / fps), colorSpace: hdr ? HLG_COLOR : SDR_COLOR });
         encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 }); frame.close();
         while (encoder.encodeQueueSize > 4 && !encodeError) await new Promise(r => setTimeout(r, 4));
       } else await video.add(T, 1 / fps);
       if (i % 6 === 0) { onProgress(i / total); await new Promise(r => setTimeout(r, 0)); }
     }
-    if (hdr) { await encoder.flush(); await pending; encoder.close(); if (encodeError) throw encodeError; }
+    if (encoder) { await encoder.flush(); await pending; encoder.close(); if (encodeError) throw encodeError; }
     await output.finalize();
   } catch (e) { await output.cancel().catch(() => {}); throw e; }
   finally { for (const f of feeds.values()) f.input.dispose?.(); }
