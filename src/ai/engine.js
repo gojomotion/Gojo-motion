@@ -196,7 +196,7 @@ export function upscaleSize(width, height, scale) {
   return { scale: k, width: Math.round((width * k) / 2) * 2, height: Math.round((height * k) / 2) * 2 };
 }
 
-export async function upscale(file, { scale = 2, gpu = true, signal, onProgress = () => {} } = {}) {
+export async function upscale(file, { scale = 2, sharp = true, gpu = true, signal, onProgress = () => {} } = {}) {
   const src = await open(file), model = gpu || window.GOJO_FORCE_WASM ? await session('esrgan', gpu) : null; // no GPU: light mode, resample and sharpen
   const w = src.track.displayWidth, h = src.track.displayHeight, size = upscaleSize(w, h, scale);
   if (size.scale <= 1) throw new Error('This video is already at the largest size Gojo can write (4096 wide).');
@@ -214,7 +214,10 @@ export async function upscale(file, { scale = 2, gpu = true, signal, onProgress 
         const rgba = read.getImageData(0, 0, w, h).data;
         // anime holds drawings for two or three frames: an identical frame is already upscaled on the canvas
         if (previous && same(previous, rgba)) { check(signal); reused++; }
-        else await upscaleFrame(model, rgba, w, h, out, size.width / w, signal, step);
+        else {
+          await upscaleFrame(model, rgba, w, h, out, size.width / w, signal, step);
+          if (sharp) sharpen(out, size.width, size.height, 0.35); // the same amount on red, green and blue: colours stay put
+        }
         previous = rgba;
       }
       else { check(signal); out.drawImage(read.canvas, 0, 0, size.width, size.height); sharpen(out, size.width, size.height); }

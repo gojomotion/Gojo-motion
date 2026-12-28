@@ -21,7 +21,7 @@ const TOOLS = {
     note: o => `Half speed, ${Math.round(o.fps)} fps, ${o.codecLabel}${o.constantQuality ? '' : ' (this device only offers bitrate control, not constant quality)'}.` },
   upscale: { title: 'Upscale quality', done: 'Upscale quality done',
     option: { key: 'gojo-scale', label: 'Upscale by', initial: '2', values: [['2', '2x'], ['3', '3x'], ['4', '4x']] },
-    run: async (file, v, run) => { const ai = await engine(), gpu = await ai.hasGpu(); const card = await ai.gpuName(); run.where(card ? `Running on your GPU (${card}).` : 'No GPU access: light mode, a resize and sharpen, not AI.'); run.say('Loading the AI model…'); return { ...(await ai.upscale(file, { ...run, gpu, scale: +v })), light: !gpu }; },
+    run: async (file, v, run) => { const ai = await engine(), gpu = await ai.hasGpu(); const card = await ai.gpuName(); run.where(card ? `Running on your GPU (${card}).` : 'No GPU access: light mode, a resize and sharpen, not AI.'); run.say('Loading the AI model…'); return { ...(await ai.upscale(file, { ...run, gpu, scale: +v, sharp: remembered('gojo-sharpen', '1') === '1' })), light: !gpu }; },
     name: o => `${o.width}x${o.height}`, note: o => (o.light ? 'Light mode (resize and sharpen, not AI).' : 'Real-ESRGAN AI.') },
   interpolate: { title: 'Interpolate frames', done: 'Interpolation done', confirm: 'Interpolate',
     option: { key: 'gojo-fps', label: 'Output frame rate', initial: PHONE ? '60' : '120', values: [['60', '60 fps'], ['120', '120 fps'], ['240', '240 fps']] },
@@ -58,8 +58,10 @@ function start(kind, file) {
       const num = h('b', {}, value), input = h('input', { type: 'range', min: 0, max: 100, step: 1, value, 'aria-label': tool.slider.label, oninput: e => { value = e.target.value; num.textContent = value; remember(tool.slider.key, value); } });
       return h('label', { class: 'prop slide' }, h('span', {}, tool.slider.label), input, num);
     }
-    return h('label', { class: 'prop' }, h('span', {}, tool.option.label), h('select', { 'aria-label': tool.option.label, onchange: e => { value = e.target.value; remember(tool.option.key, value); } },
+    const sharpen = kind === 'upscale' && h('label', { class: 'prop' }, h('span', {}, 'Sharpen'), h('input', { type: 'checkbox', 'aria-label': 'Sharpen', ...(remembered('gojo-sharpen', '1') === '1' && { checked: '' }), onchange: e => remember('gojo-sharpen', e.target.checked ? '1' : '0') }));
+    const select = h('label', { class: 'prop' }, h('span', {}, tool.option.label), h('select', { 'aria-label': tool.option.label, onchange: e => { value = e.target.value; remember(tool.option.key, value); } },
       tool.option.values.map(([v, text]) => h('option', { value: v, selected: v === value && '' }, text))));
+    return sharpen ? h('div', {}, select, sharpen) : select;
   };
   const ask = (message, go) => {
     title.textContent = tool.title;
