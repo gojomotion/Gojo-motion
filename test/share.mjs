@@ -23,7 +23,7 @@ await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.t
 await fresh();
 await menu('Paste share code…');
 await page.type('.codebox textarea', 'hello'); await page.click('.codebox .primary'); await wait(300); console.log('bad code leaves layer alone:', await page.evaluate(() => window.gojo.project.layers[0].effects.length === 0));
-await page.$eval('.codebox textarea', (a, v) => (a.value = v), 'https://gojomotion.github.io/app/#c=' + code); await page.click('.codebox .primary'); await wait(600);
+await page.$eval('.codebox textarea', (a, v) => (a.value = v), 'https://gojomotion.github.io/Gojo-motion/app/#c=' + code); await page.click('.codebox .primary'); await wait(600);
 console.log(await page.evaluate(() => { const l = window.gojo.project.layers[0]; return JSON.stringify([l.effects.map(f => [f.type, f.params.magnitude]), l.props.rotation]); }));
 console.log('errors', errors);
 await browser.close();

@@ -10,6 +10,7 @@ MP4 export up to 240 fps and optional HDR (HLG). Everything runs on your device;
     npm test          # end-to-end test in Chrome
 
 Mac, Android and iPhone builds are made by the workflows in `.github/workflows/` (scripts in `mac/`, `android/`, `ios/`).
+Website: https://gojomotion.github.io/Gojo-motion/ is served from the `gh-pages` branch (the contents of `dist/pages/` after `npm run build`).
 
 ## Layout
     src/model.js      project data, keyframes, easing

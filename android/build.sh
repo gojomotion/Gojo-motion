@@ -15,4 +15,3 @@ javac -nowarn -source 8 -target 8 -classpath "$jar" -d $out/classes android/java
 "$tools/d8" --min-api 29 --lib "$jar" --output $out/dex $(find $out/classes -name '*.class')
 (cd $out/dex && zip -q ../base.apk classes.dex)
 "$tools/zipalign" -f -p 4 $out/base.apk dist/GojoMotion-unsigned.apk
-# HDR10 build

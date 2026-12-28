@@ -1,7 +1,7 @@
 // The public home of Gojo Motion (GitHub Pages): share links, the update popup and the "what's new" popup.
 import { h } from './inspector.js';
 
-export const SITE = 'https://gojomotion.github.io/';
+export const SITE = 'https://gojomotion.github.io/Gojo-motion/';
 
 /** A share code as a link that opens the web app with the code ready to apply. */
 export const shareLink = code => `${SITE}app/#c=${code}`;
