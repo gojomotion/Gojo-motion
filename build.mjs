@@ -31,6 +31,7 @@ cpSync('dist/site', 'dist/pages/app', { recursive: true });
 cpSync('dist/ai', 'dist/pages/app/ai', { recursive: true });
 // Hex Clash (Nate's mini game) shares the site: every release has to carry it, or the gh-pages force-push wipes it.
 cpSync('clash', 'dist/pages/clash', { recursive: true });
+cpSync('poop', 'dist/pages/poop', { recursive: true }); // Nate's tap race, shared the same way
 writeFileSync('dist/pages/version.json', JSON.stringify({ version }));
 writeFileSync('dist/pages/index.html', readFileSync('src/download.html', 'utf8').replaceAll('VERSION', version));
 // For hot updates: the iPhone and Android apps compare version.txt and fetch these two files.
