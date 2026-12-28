@@ -22,7 +22,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>com.void482.gojomotion</string>
   <key>CFBundleExecutable</key><string>GojoMotion</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>$(node -p 'require("./package.json").version')</string>
+  <key>CFBundleShortVersionString</key><string>B1</string>
+  <key>CFBundleVersion</key><string>$(node -p 'require("./package.json").version')</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>LSMinimumSystemVersion</key><string>13.3</string>
   <key>NSHighResolutionCapable</key><true/>

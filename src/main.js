@@ -1,3 +1,4 @@
+import { RELEASE } from './site.js';
 import { project, assets, state, newLayer, uid, projectEnd, activeAt, valueAt, setValue, toggleKey, keyIndex, isKeyed, TRANSFORM } from './model.js';
 import { packProject, openProject, autosave, useThumbnail, isSaved } from './store.js';
 import { showHome, homeOpen } from './home.js';
@@ -320,7 +321,7 @@ $('settingsBtn').onclick = () => {
   back.onchange = showColour; showColour();
   let taps = [];
   const tap = h('button', { onclick: () => { const n = performance.now(); if (n - (taps.at(-1) ?? 0) > 2000) taps = []; taps.push(n); if (taps.length > 2) bpm.value = (60000 / ((n - taps[0]) / (taps.length - 1))).toFixed(1); } }, 'Tap the beat');
-  modal.replaceChildren(h('h2', {}, 'Project'), h('p', {}, 'Gojo Motion B1 (public beta)'), field('Language', h('select', { 'aria-label': 'Language', translate: 'no', onchange: async e => { const code = e.target.value; await keep(); setLang(code); } },
+  modal.replaceChildren(h('h2', {}, 'Project'), h('p', {}, RELEASE), field('Language', h('select', { 'aria-label': 'Language', translate: 'no', onchange: async e => { const code = e.target.value; await keep(); setLang(code); } },
     Object.entries(LANGUAGES).map(([code, [name]]) => h('option', { value: code, selected: code === (storedLang() ?? 'en') && '' }, name)))), field('Canvas size', size), field('Background', back), colourRow, field('Beat speed (BPM)', bpm), field('', tap),
     field('First beat at (s)', off), field('', h('button', { onclick: () => (off.value = state.time.toFixed(2)) }, 'Use playhead')),
     h('p', {}, 'Beat Shake, Zoom Pulse and Beat Flash follow these beats. Red ticks on the timeline mark them.'),

@@ -21,7 +21,7 @@ SetCompressor /SOLID lzma
 VIProductVersion "1.6.0.0"
 VIAddVersionKey "ProductName" "Gojo Motion"
 VIAddVersionKey "FileDescription" "Gojo Motion Setup"
-VIAddVersionKey "FileVersion" "1.6.0"
+VIAddVersionKey "FileVersion" "B1"
 VIAddVersionKey "LegalCopyright" "Gojo Motion"
 
 Var Browser

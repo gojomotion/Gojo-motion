@@ -4,7 +4,7 @@ import { h } from './inspector.js';
 import { showControls } from './help.js';
 import { chooseLanguage, storedLang, tr } from './i18n.js';
 import { openTool } from './tools.js';
-import { onOpen as openPopups, linkedCode } from './site.js';
+import { onOpen as openPopups, linkedCode, RELEASE } from './site.js';
 
 const root = () => document.getElementById('home');
 export const homeOpen = () => !root().hidden;
@@ -50,6 +50,7 @@ export async function showHome({ onOpen, onError }) {
       [['upscale', '⤢', 'Upscale quality'], ['interpolate', '≫', 'Interpolate frames'], ['hdr', '☀', 'HDR method']].map(([id, glyph, name]) =>
         h('button', { 'data-ai': id, onclick: () => openTool(id) }, h('b', {}, glyph), name))),
     h('div', { class: 'homemain' }, create), // FPS method is off: TikTok played its uploads slowed down
+    h('p', { class: 'hint release' }, RELEASE),
     list);
   root().hidden = false;
   if (linkedCode()) list.before(h('p', { class: 'update' }, 'You opened a share link. Open a project, long-press a clip, then Paste share code.'));

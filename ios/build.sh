@@ -5,7 +5,8 @@ app=dist/ipa/Payload/GojoMotion.app
 rm -rf dist/ipa dist/GojoMotion.ipa
 mkdir -p "$app"
 xcrun -sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios16.4 ios/App.swift -o "$app/GojoMotion"
-sed "s/VERSION/$(node -p 'require("./package.json").version')/" ios/Info.plist > "$app/Info.plist"
+# people see B1; the build number stays numeric
+sed -e "/CFBundleShortVersionString/s/VERSION/B1/" -e "s/VERSION/$(node -p 'require("./package.json").version')/" ios/Info.plist > "$app/Info.plist"
 cp dist/GojoMotion.html "$app/"
 cp -R dist/ai "$app/"
 sips -z 180 180 src/assets/icon-512.png --out "$app/AppIcon@3x.png"
