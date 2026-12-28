@@ -97,6 +97,15 @@ function moveTo(app, l, time) {
   for (const x of [l, ...(l.group ? childrenOf(l) : [])]) x.start = Math.max(0, x.start + by);
   app.refresh();
 }
+export function presetMenu(l, app, x, y) {
+  popup([['Presets'], ['Save preset', () => savePreset(app, l)], ...presets().map(p => [p.name, () => applyStyle(app, l, p.style)])], x, y);
+}
+function savePreset(app, l) {
+  const name = prompt(tr('Name this preset'), `Preset ${presets().length + 1}`)?.trim();
+  if (!name) return;
+  try { localStorage.setItem(PRESETS, JSON.stringify([...presets().filter(p => p.name !== name), { name, style: styleOf(l) }])); app.toast(`Preset "${name}" saved.`); }
+  catch { app.toast('Could not save the preset on this device.'); }
+}
 export function layerMenu(l, app, x, y) {
   popup([
     [l.name],

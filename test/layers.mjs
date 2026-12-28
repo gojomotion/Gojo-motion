@@ -1,6 +1,7 @@
 // Layer menu (long press and right click), the simpler toolbar, clip-aware jumps and the transition effects.
 import puppeteer from 'puppeteer-core';
 import path from 'node:path';
+import assert from 'node:assert';
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], protocolTimeout: 60000 });
 const page = await browser.newPage(); await page.evaluateOnNewDocument(() => { localStorage.setItem('gojo-motion-seen-controls', '1'); if (!localStorage.getItem('gojo-motion-lang')) localStorage.setItem('gojo-motion-lang', 'en'); localStorage.setItem('gojo-motion-version', '99.0.0'); });
 const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text())); page.on('dialog', d => d.accept(d.type() === 'prompt' ? 'My shake' : undefined));
@@ -36,7 +37,7 @@ await g(() => { const x = window.gojo; x.project.layers.splice(1); const l = x.p
 const pixels = () => g(() => { const c = document.createElement('canvas'); c.width = 36; c.height = 64; const k = c.getContext('2d'); k.drawImage(document.getElementById('view'), 0, 0, 36, 64); return [...k.getImageData(0, 0, 36, 64).data]; });
 const lit = p => Math.round(p.reduce((s, v, i) => s + (i % 4 === 3 ? 0 : v), 0) / (36 * 64 * 3));
 for (const name of ['Wipe', 'Radial Wipe', 'Page Curl', '3D Cube Flip', 'Long Shadow']) {
-  await g(() => { const l = window.gojo.project.layers[0]; l.effects = []; l.props.scale = 70; window.gojo.app.seek(0); window.gojo.app.refresh(); if (!document.querySelector('.sectionbar')) document.querySelector('[data-tool=effects]').click(); }); await wait(400);
+  await g(() => { const l = window.gojo.project.layers[0]; l.effects = []; l.props.scale = 70; window.gojo.app.seek(0); window.gojo.app.refresh(); document.querySelector('[data-tool=effects]')?.click(); }); await wait(400);
   await press('+ Add effect');
   await page.$eval('#library input[type=search]', (i, n) => { i.value = n; i.oninput({ target: i }); }, name); await wait(300);
   await g(n => [...document.querySelectorAll('#library .card')].find(c => c.querySelector('span').textContent === n).click(), name); await wait(300);
@@ -45,12 +46,14 @@ for (const name of ['Wipe', 'Radial Wipe', 'Page Curl', '3D Cube Flip', 'Long Sh
   console.log(`${name}: brightness at 0s, 0.25s, 1s:`, seen.join(' '));
 }
 // fit modes on a picture that does not match the canvas, and centre snapping
-await g(() => { const x = window.gojo, p = x.project; p.width = 1920; p.height = 1080; p.layers.splice(1); const l = p.layers[0]; l.effects = []; l.props.scale = 100; l.props.x = 300; x.state.selected = l.id; document.querySelector('.sectionbar button')?.click(); x.app.seek(0); x.app.refresh(); }); await wait(600);
+await g(() => { const x = window.gojo, p = x.project; p.width = 1920; p.height = 1080; p.layers.splice(1); const l = p.layers[0]; l.effects = []; l.props.scale = 100; l.props.x = 300; x.state.selected = l.id; x.app.seek(0); x.app.refresh(); }); await wait(600);
+if (await page.$('[data-tool=transform]') === null) { await page.click('[data-bar=back]'); await wait(300); }
+await page.click('[data-tool=transform]'); await wait(300);
 const corner = async () => { const p = await g(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const k = c.getContext('2d'); k.drawImage(document.getElementById('view'), 0, 0, 64, 36); const at = (x, y) => [...k.getImageData(x, y, 1, 1).data].slice(0, 3).join(); return [at(2, 18), at(62, 18), at(32, 2)]; }); return p.join(' | '); };
 for (const v of ['contain', 'cover', 'stretch']) { await page.click(`[data-fit=${v}]`); await wait(700); console.log(v, 'left | right | top:', await corner(), 'x =', await g(() => window.gojo.project.layers[0].props.x)); }
 const hb = await (await page.$('#handle')).boundingBox();
 await page.mouse.move(hb.x + 17, hb.y + 17); await page.mouse.down(); await page.mouse.move(hb.x + 90, hb.y + 60, { steps: 4 }); await page.mouse.move(hb.x + 22, hb.y + 14, { steps: 4 }); await wait(300);
-console.log('snapped to centre:', await g(() => [window.gojo.project.layers[0].props.x, window.gojo.project.layers[0].props.y, !document.getElementById('guideX').hidden]));
+console.log('no centre snap (x, y, guide shown):', await g(() => [window.gojo.project.layers[0].props.x, window.gojo.project.layers[0].props.y, !document.getElementById('guideX').hidden]));
 await page.screenshot({ path: 'test/out/snap.png' }); await page.mouse.up(); await wait(200);
 console.log('guides gone after release:', await g(() => document.getElementById('guideX').hidden));
 await g(() => { const p = window.gojo.project; p.width = 1080; p.height = 1920; p.layers[0].fit = 'cover'; });
@@ -78,7 +81,7 @@ await page.click('[data-sel=ungroup]'); await wait(500); console.log('ungrouped,
 await press('+ Add'); await press('Null object'); await wait(300); await page.click('#layersBtn'); await wait(300);
 await (await page.$$('.layerrow')).at(-1).click(); await wait(300);
 const nullId = await g(() => window.gojo.project.layers.find(l => l.type === 'null').id);
-await page.select('select[aria-label=Parent]', nullId); await wait(300); console.log('parented to a null:', await tree());
+await page.click('[data-bar=parent]'); await wait(200); await g(() => [...document.querySelectorAll('.menu button')].find(b => b.textContent.includes('Null 1')).click()); await wait(300); assert(await g(id => window.gojo.project.layers.some(l => l.parent === id), nullId), 'parented from the layer bar'); console.log('parented to a null:', await tree());
 // three keyframes, a different curve on each stretch, and the keyframe rows
 await g(() => { const x = window.gojo, l = x.project.layers[0]; delete l.parent; l.props.rotation = { keys: [{ t: 0, v: 0, ease: 'linear' }, { t: 1, v: 90, ease: 'linear' }, { t: 2, v: 0, ease: 'linear' }] }; x.state.selected = l.id; x.app.seek(0); x.app.refresh(); }); await wait(500);
 await page.click('.curveseg'); await wait(500);

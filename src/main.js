@@ -1,3 +1,5 @@
+import { drawLayerBar, addSheet, wide } from './am.js';
+import { bindPreview, pinching } from './pinch.js';
 import { onRemoteChange, start as startSync } from './sync.js';
 import { RELEASE } from './site.js';
 import { project, assets, state, newLayer, uid, projectEnd, activeAt, valueAt, setValue, toggleKey, keyIndex, isKeyed, TRANSFORM, isHidden, speedOf } from './model.js';
@@ -11,11 +13,11 @@ import { createRenderer } from './renderer.js';
 import { exportVideo, imageSource, outputSize, hdrCodec } from './export.js';
 import { drawInspector, syncInspector, selected, h } from './inspector.js';
 import { editingPivot } from './transform.js';
-import { popup, layerMenu, copyEffects, pasteEffects, hasEffects, hasLayer, copyLayer, pasteLayer } from './menu.js';
+import { popup, layerMenu, copyEffects, pasteEffects, hasEffects, hasLayer, copyLayer, pasteLayer , presetMenu } from './menu.js';
 import { snapPosition, hideGuides } from './guides.js';
 import { showControls, firstLaunch } from './help.js';
 import { LANGUAGES, storedLang, setLang, startTranslating, chooseLanguage } from './i18n.js';
-import { parentSpace, toWorld, removeLayers } from './layers.js';
+import { parentSpace, toWorld, removeLayers, childrenOf } from './layers.js';
 import { drawTimeline, drawPlayhead, bindScrub } from './timeline.js';
 
 const $ = id => document.getElementById(id);
@@ -87,8 +89,23 @@ function tick(now) {
 const history = [], future = []; // undo and redo, as saved copies of the project
 const app = {
   redraw: () => (dirty = true),
+  /** A clip's length changed under the playhead: redraw the timeline, leave the panel (and the slider being dragged) alone. */
+  retime() { drawTimeline(app); clockStart = performance.now() - state.time * 1000; dirty = true; },
+  compose(l, fit) {
+    app.pause(); app.snapshot(); l.fit = fit;
+    for (const d of TRANSFORM) if (['x', 'y', 'scale', 'wide', 'tall', 'pivotX', 'pivotY'].includes(d.key) && !isKeyed(l.props[d.key])) l.props[d.key] = d.def;
+    app.refresh();
+  },
+  presets: (l, x, y) => presetMenu(l, app, x, y),
+  /** The whole clip slides over: its start to a playhead before it, its end to a playhead after it. */
+  moveHere(l) {
+    app.pause(); app.snapshot();
+    const by = Math.max(0, state.time < l.start ? state.time : state.time - l.dur) - l.start;
+    for (const x of [l, ...(l.group ? childrenOf(l) : [])]) x.start = Math.max(0, x.start + by);
+    app.refresh();
+  },
   extent: l => (l.type === 'null' || l.type === 'adjust' ? null : renderer.extent(l, state.time, source(l))),
-  refresh() { drawTimeline(app); drawInspector($('inspector'), app); $('empty').hidden = project.layers.length > 0; $('undo').disabled = !history.length; $('redo').disabled = !future.length; const l = selected(); $('keyAll').hidden = !l; $('extract').hidden = !(l?.type === 'video' && assets.get(l.assetId)?.audioBuffer); dirty = true; },
+  refresh() { drawTimeline(app); drawInspector($('inspector'), app); drawLayerBar(app); $('empty').hidden = project.layers.length > 0; $('undo').disabled = !history.length; $('redo').disabled = !future.length; const l = selected(); $('keyAll').hidden = !l; $('extract').hidden = !(l?.type === 'video' && assets.get(l.assetId)?.audioBuffer); dirty = true; },
   snapshot() { history.push(JSON.stringify(project)); if (history.length > 60) history.shift(); future.length = 0; $('undo').disabled = false; $('redo').disabled = true; },
   undo() { const s = history.pop(); if (s) { future.push(JSON.stringify(project)); Object.assign(project, JSON.parse(s)); app.refresh(); } },
   redo() { const s = future.pop(); if (s) { history.push(JSON.stringify(project)); Object.assign(project, JSON.parse(s)); app.refresh(); } },
@@ -178,7 +195,7 @@ $('redo').onclick = () => app.redo();
 $('zoom').oninput = e => { state.zoom = +e.target.value; drawTimeline(app); drawPlayhead(); };
 $('addText').onclick = () => addLayer(newLayer('text', { name: 'Text', text: 'GOJO', color: '#ffffff', size: Math.round(Math.min(160, project.width * 0.22)), start: state.time, dur: Math.max(2, projectEnd() - state.time) }));
 $('addShape').onclick = () => addLayer(newLayer('shape', { name: 'Shape', shape: 'circle', color: '#8b5cf6', w: 500, h: 500, outline: 0, start: state.time, dur: Math.max(2, projectEnd() - state.time) }));
-$('addNull').onclick = () => addLayer(newLayer('null', { name: 'Null object', start: state.time, dur: Math.max(2, projectEnd() - state.time) }));
+$('addNull').onclick = () => addLayer(newLayer('null', { name: `Null ${1 + Math.max(0, ...project.layers.map(l => +(/^Null (\d+)/.exec(l.name)?.[1] ?? 0)))}`, start: state.time, dur: Math.max(2, projectEnd() - state.time) }));
 $('layersBtn').onclick = () => { state.selected = null; app.refresh(); $('inspector').scrollTop = 0; };
 $('addAdjust').onclick = () => addLayer(newLayer('adjust', { name: 'FX layer', start: state.time, dur: Math.max(1, projectEnd() - state.time || 3) }));
 $('del').onclick = () => { const l = selected(); if (!l) return; app.pause(); app.snapshot(); removeLayers([l]); state.selected = null; app.refresh(); };
@@ -194,6 +211,7 @@ app.trim = side => {
   // Inside the clip this cuts. Past an end it stretches the clip out to the playhead, as far as the footage goes.
   if (!under(l) && !(side === 'end' ? at > l.dur : at < 0)) return toast('Move the playhead off this edge first.');
   app.pause(); app.snapshot();
+  if (timed && (side === 'end' ? l.dur >= (asset.duration - l.inPoint) / speedOf(l) - 1e-3 && at > l.dur : at < 0 && l.inPoint < 1e-3)) toast('No more footage on that side. Use Move here, or Speed.');
   if (side === 'end') l.dur = timed ? Math.min(at, (asset.duration - l.inPoint) / speedOf(l)) : at;
   else { const by = timed ? Math.max(at, -l.inPoint / speedOf(l)) : at; shiftKeys(l, by); l.start += by; if (timed) l.inPoint += by * speedOf(l); l.dur -= by; }
   app.refresh();
@@ -231,10 +249,16 @@ window.addEventListener('keydown', e => {
 window.addEventListener('beforeunload', e => { if (!isSaved()) e.preventDefault(); });
 
 // Drag on the preview, or its centre handle, to position the selected layer. Keyframed positions get a key at the playhead.
+wide.onchange = () => app.refresh();
+bindPreview($('stage'), $('view'), () => (dirty = true));
+$('fab').onclick = () => addSheet(app, hasLayer(), () => pasteLayer(app));
+$('clipMenu').onclick = () => { const l = selected(); popup([l && ['Copy layer', () => copyLayer(app, l)], hasLayer() && ['Paste layer at playhead', () => pasteLayer(app, l)], !l && !hasLayer() && ['Select a layer to copy it']], ...under$($('clipMenu'))); };
+$('markBtn').onclick = () => app.toggleMarker();
 const movable = () => { const l = selected(); return l && l.type !== 'audio' && l.type !== 'adjust' && !isHidden(l) ? l : null; };
 function placeHandle() {
   const l = movable(), handle = $('handle');
   handle.hidden = !l || state.playing || !activeAt(l, state.time);
+  drawSelection(handle.hidden ? null : l);
   $('pivot').hidden = handle.hidden || !editingPivot();
   if (handle.hidden) return;
   const c = $('view'), r = c.getBoundingClientRect(), s = $('stage').getBoundingClientRect(), t = state.time - l.start;
@@ -244,6 +268,15 @@ function placeHandle() {
   $('pivot').style.left = `${parseFloat(handle.style.left) + (r.width * valueAt(l.props.pivotX, t)) / project.width}px`;
   $('pivot').style.top = `${parseFloat(handle.style.top) + (r.height * valueAt(l.props.pivotY, t)) / project.height}px`;
 }
+/** The outline with eight dots around the selected layer. */
+function drawSelection(l) {
+  const box = $('selbox'), b = l && app.extent(l);
+  box.hidden = !b;
+  if (!b) return;
+  const r = $('view').getBoundingClientRect(), s = $('stage').getBoundingClientRect(), t = state.time - l.start, k = r.width / project.width;
+  const [cx, cy] = toWorld(parentSpace(l, state.time), valueAt(l.props.x, t), valueAt(l.props.y, t));
+  Object.assign(box.style, { left: `${r.left - s.left + r.width / 2 + (cx + b.left) * k}px`, top: `${r.top - s.top + r.height / 2 + (cy + b.top) * k}px`, width: `${(b.right - b.left) * k}px`, height: `${(b.bottom - b.top) * k}px` });
+}
 function startMove(e) {
   const l = movable(); if (!l || !activeAt(l, state.time)) return;
   e.preventDefault();
@@ -252,6 +285,7 @@ function startMove(e) {
   let moved = false;
   el.setPointerCapture(e.pointerId);
   el.onpointermove = ev => {
+    if (pinching) return; // two fingers are zooming the preview
     if (!moved) { if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 3) return; moved = true; app.snapshot(); }
     const space = parentSpace(l, state.time), dx = (ev.clientX - from.x) * k / (space.scale || 1), dy = (ev.clientY - from.y) * k / (space.scale || 1), cos = Math.cos(space.rot), sin = Math.sin(space.rot);
     let x = Math.round(from.px + cos * dx + sin * dy), y = Math.round(from.py - sin * dx + cos * dy);
@@ -260,8 +294,20 @@ function startMove(e) {
   };
   el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; hideGuides(); if (moved) app.refresh(); };
 }
-$('view').onpointerdown = startMove;
-$('handle').onpointerdown = startMove;
+// As in Alight Motion: drag anywhere on the preview to move the selected layer. With none selected, the one under the finger is picked.
+$('stage').onpointerdown = e => {
+  if (e.button !== 0 || e.target.closest('#empty')) return;
+  if (!movable() || !activeAt(movable(), state.time)) {
+    const r = $('view').getBoundingClientRect(), x = ((e.clientX - r.left) / r.width - 0.5) * project.width, y = ((e.clientY - r.top) / r.height - 0.5) * project.height;
+    const hit = [...project.layers].reverse().find(l => { if (l.type === 'audio' || !activeAt(l, state.time)) return false; const b = app.extent(l), t = state.time - l.start; if (!b) return false; const [cx, cy] = toWorld(parentSpace(l, state.time), valueAt(l.props.x, t), valueAt(l.props.y, t)); return x >= cx + b.left && x <= cx + b.right && y >= cy + b.top && y <= cy + b.bottom; });
+    if (!hit) return;
+    // a tap picks it (two fingers zoom instead)
+    const from = [e.clientX, e.clientY];
+    addEventListener('pointerup', up => { if (!pinching && Math.hypot(up.clientX - from[0], up.clientY - from[1]) < 8) { state.selected = hit.id; app.refresh(); } }, { once: true });
+    return;
+  }
+  startMove(e);
+};
 window.addEventListener('resize', () => (dirty = true));
 
 $('keyAll').onclick = () => {

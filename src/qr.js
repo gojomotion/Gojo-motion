@@ -17,10 +17,13 @@ export function qrFor(text, label) {
 /** The text of the QR code in a picture, or '' if none can be read. */
 export async function readQr(file) {
   const image = await createImageBitmap(file);
-  for (const side of [1200, 800, 500]) {
-    const k = Math.min(1, side / Math.max(image.width, image.height)), w = Math.round(image.width * k), ht = Math.round(image.height * k);
+  // A photo of a monitor is noisy and the code is often small: try the whole picture, then tighter middles,
+  // at several sizes (shrinking smooths the screen's pixel grid), softened and in hard black and white.
+  for (const part of [1, 0.7, 0.45]) for (const side of [1200, 900, 700, 500, 350]) for (const look of ['none', 'grayscale(1) contrast(2)', 'blur(1px) contrast(1.6)']) {
+    const sw = image.width * part, sh = image.height * part, k = Math.min(1, side / Math.max(sw, sh)), w = Math.max(1, Math.round(sw * k)), ht = Math.max(1, Math.round(sh * k));
     const g = Object.assign(document.createElement('canvas'), { width: w, height: ht }).getContext('2d', { willReadFrequently: true });
-    g.drawImage(image, 0, 0, w, ht);
+    g.filter = look;
+    g.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, 0, 0, w, ht);
     const found = jsQR(g.getImageData(0, 0, w, ht).data, w, ht);
     if (found) return found.data;
   }

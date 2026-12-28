@@ -18,10 +18,10 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "2.0.1.0"
+VIProductVersion "2.1.0.0"
 VIAddVersionKey "ProductName" "Gojo Motion"
 VIAddVersionKey "FileDescription" "Gojo Motion Setup"
-VIAddVersionKey "FileVersion" "B2"
+VIAddVersionKey "FileVersion" "B2.1"
 VIAddVersionKey "LegalCopyright" "Gojo Motion"
 
 Var Browser
@@ -49,11 +49,21 @@ found:
 !endif
   CreateShortcut "$DESKTOP\Gojo Motion.lnk" "$Browser" '$Args' "$INSTDIR\gojo-gm.ico" 0
   CreateShortcut "$SMPROGRAMS\Gojo Motion.lnk" "$Browser" '$Args' "$INSTDIR\gojo-gm.ico" 0
+  ; "Download" inside the app opens gojomotion-update:, which fetches the latest installer and runs it.
+  ; The command is fixed: nothing from the link is passed to it.
+  WriteRegStr HKCU "Software\Classes\gojomotion-update" "" "URL:Gojo Motion update"
+  WriteRegStr HKCU "Software\Classes\gojomotion-update" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\gojomotion-update\shell\open\command" "" '"$SYSDIR\cmd.exe" /c title Updating Gojo Motion && echo Downloading the update... && "$SYSDIR\curl.exe" -fL -o "%TEMP%\GojoMotion-Update.exe" "https://github.com/gojomotion/Gojo-motion/releases/latest/download/GojoMotion-Setup.exe" && start "" "%TEMP%\GojoMotion-Update.exe" /S'
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GojoMotion" "DisplayName" "Gojo Motion"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GojoMotion" "DisplayIcon" "$INSTDIR\gojo-gm.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GojoMotion" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
+
+Function .onInstSuccess
+  IfSilent 0 +2
+  Call Launch
+FunctionEnd
 
 Function Launch
   ExecShell "" "$SMPROGRAMS\Gojo Motion.lnk"
@@ -68,5 +78,6 @@ Section "Uninstall"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
+  DeleteRegKey HKCU "Software\Classes\gojomotion-update"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GojoMotion"
 SectionEnd

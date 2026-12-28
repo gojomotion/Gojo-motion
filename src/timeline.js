@@ -1,3 +1,4 @@
+import { wide } from './am.js';
 // Timeline: the clips stay put and the playhead travels across them; the view pages along when it reaches the edge.
 // One row per layer (top row = front); drag a clip to move it (up or down to restack), its edges to trim.
 import { project, assets, state, projectEnd, isKeyed, isHidden, TRANSFORM, speedOf } from './model.js';
@@ -9,7 +10,7 @@ import { openGraph } from './inspector.js';
 import { childrenOf } from './layers.js';
 
 const $ = id => document.getElementById(id);
-const PAD = 32; // space left of 0s, so the playhead knob is never cut off
+let PAD = 32; // space left of 0s, so the playhead knob is never cut off
 const span = () => Math.max(projectEnd() + 2, 6, $('scroller').clientWidth / state.zoom);
 /** Every keyframed property of a layer, with the row it belongs to. */
 function tracks(l) {
@@ -84,8 +85,11 @@ export function toggleHidden(app, l) {
   app.refresh();
 }
 
+/** A clock the way Alight Motion writes it: minutes, seconds, frames. */
+const stamp = s => [s / 60, s % 60, (s * 60) % 60].map(v => String(Math.floor(v + 1e-6)).padStart(2, '0')).join(':');
 export function drawTimeline(app) {
   const z = state.zoom;
+  PAD = wide.matches ? 32 : $('scroller').clientWidth / 2;
   $('tl').style.width = `${Math.ceil(span() * z) + PAD * 2}px`;
   $('ruler').style.marginLeft = $('rows').style.marginLeft = `${PAD}px`;
   const step = z > 150 ? 0.5 : z > 50 ? 1 : 2, ruler = [];
@@ -98,7 +102,7 @@ export function drawTimeline(app) {
   $('rows').style.backgroundImage = ''; 
   const lines = marks.map(m => h('div', { class: 'markline', style: `left:${m * z}px` }));
   $('rows').replaceChildren(...lines, ...[...project.layers].reverse().flatMap(l => {
-    const label = l.type === 'text' ? l.text : l.type === 'adjust' ? 'FX layer' : l.group ? `⊟ ${l.name}` : l.name;
+    const label = `${l.parent ? '↳ ' : ''}${l.type === 'text' ? l.text : l.type === 'adjust' ? 'FX layer' : l.group ? `⊟ ${l.name}` : l.name}`;
     const clip = h('div', { class: `clip ${l.type}${l.id === state.selected ? ' sel' : ''}${isHidden(l) ? ' off' : ''}`, 'data-id': l.id, style: `left:${l.start * z}px;width:${Math.max(24, l.dur * z)}px` },
       label, h('em', { class: 'l' }), h('em', { class: 'r' }), keyTimes(l).map(t => h('u', { style: `left:${t * z}px`, 'data-t': t })));
     clip.onpointerdown = e => { touching = false; if (e.button === 0) drag(e, l, clip, app); };
@@ -112,23 +116,28 @@ export function drawTimeline(app) {
     const row = h('div', { class: 'row' }, eye, clip);
     return l.id === state.selected ? [row, ...lanes(l, app)] : [row];
   }));
+  // keep the selected row in sight when the timeline is short
+  const scroller = $('scroller'), row = $('rows').querySelector('.clip.sel')?.parentElement;
+  if (row && (row.offsetTop < scroller.scrollTop || row.offsetTop + row.offsetHeight > scroller.scrollTop + scroller.clientHeight - 24)) scroller.scrollTop = Math.max(0, row.offsetTop - 4);
+  shown = null;
   drawPlayhead();
 }
-let shown = null; // the time the view last followed
+let shown = null, holding = false; // a clip or key is being dragged: the view must not scrub // the time the view last followed
 /** Places the playhead over the clips. When time moves (playing, stepping), the view pages to keep it in sight. */
 export function drawPlayhead() {
   const s = $('scroller'), at = PAD + state.time * state.zoom;
-  if (shown !== state.time && s.clientWidth) {
+  if (!wide.matches) { if (s.clientWidth && !holding && Math.abs(s.scrollLeft - state.time * state.zoom) > 1) s.scrollLeft = state.time * state.zoom; }
+  else if (shown !== state.time && s.clientWidth) {
     if (at > s.scrollLeft + s.clientWidth - 32) s.scrollLeft = at - s.clientWidth * 0.15;
     else if (at < s.scrollLeft + PAD) s.scrollLeft = at - (state.playing ? PAD : s.clientWidth * 0.5);
     shown = state.time;
   }
-  const head = $('playhead'), x = at - s.scrollLeft;
+  const head = $('playhead'), x = wide.matches || holding ? at - s.scrollLeft : PAD;
   head.style.left = `${x}px`; head.hidden = x < -2 || x > s.clientWidth + 2;
   // keyframes under the red line swell the way they do under a mouse
   const line = head.getBoundingClientRect(), mid = line.left + line.width / 2;
   for (const key of $('rows').querySelectorAll('u')) { const r = key.getBoundingClientRect(); key.classList.toggle('under', !head.hidden && Math.abs(r.left + r.width / 2 - mid) < 6); }
-  head.dataset.time = `${String(Math.floor(state.time / 60)).padStart(2, '0')}:${(state.time % 60).toFixed(2).padStart(5, '0')}`;
+  head.dataset.time = stamp(state.time);
 }
 
 /**
@@ -170,6 +179,7 @@ function drag(e, l, clip, app) {
   const edges = [0, ...project.layers.filter(o => o !== l).flatMap(o => [o.start, o.start + o.dur])], loose = [state.time, ...allMarkers()];
   const y = e.clientY;
   clip.setPointerCapture(e.pointerId);
+  holding = true;
   // Holding a clip near either side scrolls the timeline along with it.
   const scroller = $('scroller'), scrolled = scroller.scrollLeft;
   let last = null, frame = 0;
@@ -211,7 +221,7 @@ function drag(e, l, clip, app) {
   };
   clip.onpointermove = ev => { last = ev; apply(ev); if (moved && !frame) frame = requestAnimationFrame(follow); };
   clip.onpointerup = clip.onpointercancel = ev => {
-    cancelAnimationFrame(frame); clearTimeout(hold); clip.onpointermove = null; info.hidden = true;
+    cancelAnimationFrame(frame); clearTimeout(hold); clip.onpointermove = null; info.hidden = true; holding = false;
     // dropped on another layer's row: take its place in the stack
     if (moved && mode === 'move' && Math.abs(ev.clientY - y) > 16) {
       const rows = [...$('rows').querySelectorAll('.row')], over = rows.findIndex(r => { const box = r.getBoundingClientRect(); return ev.clientY >= box.top && ev.clientY < box.bottom; });
@@ -259,6 +269,27 @@ export function bindScrub(app) {
     };
     addEventListener('pointermove', move); addEventListener('pointerup', done); addEventListener('pointercancel', done);
   };
-  scroller.onscroll = drawPlayhead;
+  // Swiping the phone timeline moves through the video.
+  scroller.onscroll = () => {
+    if (!wide.matches && !holding && !state.playing) { const time = scroller.scrollLeft / state.zoom; if (Math.abs(time - state.time) * state.zoom > 1.5) app.seek(time); }
+    drawPlayhead();
+  };
+  scroller.addEventListener('wheel', e => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault(); state.zoom = Math.min(300, Math.max(20, state.zoom * Math.exp(-e.deltaY / 200))); $('zoom').value = state.zoom; drawTimeline(app);
+  }, { passive: false });
+  // two fingers zoom the timeline
+  let pinch = null;
+  const gap = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  scroller.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2) return;
+    pinch = { gap: gap(e), zoom: state.zoom };
+    holding = true;
+    // Redrawing replaces the rows under the fingers, so listen on the touched elements themselves: they keep getting the events.
+    const targets = [...new Set([...e.touches].map(t => t.target))];
+    const move = ev => { if (!pinch || ev.touches.length !== 2) return; ev.preventDefault(); ev.stopPropagation(); state.zoom = Math.min(300, Math.max(20, pinch.zoom * gap(ev) / pinch.gap)); $('zoom').value = state.zoom; drawTimeline(app); };
+    const end = ev => { if (ev.touches.length) return; pinch = null; holding = false; for (const t of targets) { t.removeEventListener('touchmove', move); t.removeEventListener('touchend', end); t.removeEventListener('touchcancel', end); } drawPlayhead(); };
+    for (const t of targets) { t.addEventListener('touchmove', move, { passive: false }); t.addEventListener('touchend', end); t.addEventListener('touchcancel', end); }
+  }, { passive: true });
   new ResizeObserver(() => { drawTimeline(app); app.redraw(); }).observe(scroller);
 }

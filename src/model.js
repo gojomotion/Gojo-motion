@@ -104,7 +104,7 @@ export function complete(doc) {
 }
 export function newLayer(type, extra = {}) {
   return { id: uid(), type, name: type, start: 0, dur: 3, inPoint: 0, volume: 1, hidden: false, fit: 'natural',   // own size; Fit / Fill / Stretch are chosen by the user
-    edge: type === 'video' || type === 'adjust' ? 'mirror' : 'none',
+    edge: type === 'adjust' ? 'mirror' : 'none',
     props: Object.fromEntries(TRANSFORM.map(p => [p.key, p.def])), effects: [], ...extra };
 }
 export const projectEnd = () => Math.max(0, ...project.layers.map(l => l.start + l.dur));

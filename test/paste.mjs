@@ -12,7 +12,7 @@ await press('+ New project'); await wait(300);
 await (await page.$('#import')).uploadFile('test/clip.mp4'); await wait(1200);
 const state = () => g(() => `${window.gojo.project.name}: ${JSON.stringify(window.gojo.project.layers.map(l => l.name))}`);
 await page.click('.clip', { button: 'right' }); await wait(200); await press('Copy layer'); await wait(1500);
-await press('‹ Projects'); await wait(800); await press('+ New project'); await wait(600);
+await g(() => document.getElementById('homeBtn').click()); await wait(800); await press('+ New project'); await wait(600);
 console.log('empty project:', await state());
 await press('+ Add'); await wait(200); await press('Paste copied layer'); await wait(1200);
 console.log('after + Add > Paste:', await state());

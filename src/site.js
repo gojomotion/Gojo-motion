@@ -2,7 +2,7 @@
 import { h } from './inspector.js';
 
 /** The version name people see. package.json keeps a numeric version for update checks. */
-export const RELEASE = 'Gojo Motion B2 (public beta)';
+export const RELEASE = 'Gojo Motion B2.1 (public beta)';
 export const RELEASES = 'https://github.com/gojomotion/Gojo-motion/releases/latest/download/';
 export const SITE = 'https://gojomotion.github.io/Gojo-motion/';
 
@@ -12,13 +12,11 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
-  'Speed up or slow down video and audio: 0.25x to 4x',
-  'Smoother audio while playing in the app',
-  'Eye button on every layer in the timeline: hide it without deleting it, tap again to bring it back',
-  'Press a clip or audio and drag it anywhere; it snaps to the red playhead line',
-  'Cubic in curve, and a bounce curve you shape by dragging',
-  'Real 3D cube: rebuilt 3D Cube Flip and a new Cube effect',
-  'Shake category in the Alight Motion effects, and keyframes swell under the red line',
+  'Pinch with two fingers to zoom the preview and the timeline',
+  'Controls sit where Alight Motion has them, on phone and PC',
+  'Playhead off a clip? Move here or Extend here',
+  'Speed changes while you drag it',
+  'Drag the picture to move the layer; effects can be reordered; no mirrored tiles unless you ask',
 ];
 
 const LAST = 'gojo-motion-version', SNOOZE = 'gojo-motion-update-later', DAY = 24 * 3600e3;
@@ -62,7 +60,11 @@ export async function onOpen() {
     if (typeof version !== 'string' || !/^[\d.]+$/.test(version) || !newer(version, __VERSION__)) return;
     const later = () => set(SNOOZE, String(Date.now()));
     popup('New update available', h('p', { class: 'hint' }, 'Your projects stay.'), [
-      ['Download', () => window.open(download(), '_blank', 'noopener'), true],
+      ['Download', () => {
+        // the installed Windows app registered a link that downloads the installer and runs it
+        if (location.protocol === 'file:' && /Windows/.test(navigator.userAgent)) location.href = 'gojomotion-update:';
+        else window.open(download(), '_blank', 'noopener');
+      }, true],
       ['Download later', later],
     ], later);
   } catch { /* no popup */ }

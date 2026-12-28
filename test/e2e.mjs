@@ -12,7 +12,7 @@ page.on('dialog', d => d.accept());
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const g = fn => page.evaluate(fn);
 const click = t => page.evaluate(t => [...document.querySelectorAll('button')].find(b => b.textContent.startsWith(t)).click(), t);
-const tool = async id => { await page.evaluate(id => { if (!document.querySelector(`[data-tool=${id}]`)) document.querySelector('.sectionbar button')?.click(); document.querySelector(`[data-tool=${id}]`).click(); }, id); await wait(250); };
+const tool = async id => { await page.evaluate(id => { if (!document.querySelector(`[data-tool=${id}]`)) document.querySelector('[data-bar=back]')?.click(); document.querySelector(`[data-tool=${id}]`).click(); }, id); await wait(250); };
 const card = async n => { await tool('effects'); await click('+ Add effect'); await page.$eval('#library input[type=search]', (i, n) => { i.value = n; i.oninput({ target: i }); }, n); await wait(200);
   await page.evaluate(n => [...document.querySelectorAll('#library .card')].find(c => c.querySelector('span').textContent === n).click(), n); await wait(200); };
 const drag = async (el, dx, dy = 0) => { const b = await el.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 6 }); await page.mouse.up(); await wait(700); };
@@ -71,8 +71,8 @@ await page.setViewport({ width: 1366, height: 800 }); await wait(500);
 // (240 fps, 120 fps and HDR exports are covered by test/export.mjs.)
 // Projects: leave, come back after a restart, open, make another, round-trip a project file.
 const snap = await g(() => JSON.stringify(window.gojo.project));
-await click('‹ Projects'); await wait(1200);
-await click('+ New project'); await wait(500); await click('+ Text'); await wait(2000); await click('‹ Projects'); await wait(1200);
+await page.evaluate(() => document.getElementById('homeBtn').click()); await wait(1200);
+await click('+ New project'); await wait(500); await click('+ Text'); await wait(2000); await page.evaluate(() => document.getElementById('homeBtn').click()); await wait(1200);
 await page.reload(); await wait(2500);
 console.log('cards after reload:', await g(() => [...document.querySelectorAll('.project input')].map(i => i.value)));
 await page.screenshot({ path: 'test/out/home.png' });
@@ -80,7 +80,7 @@ await page.evaluate(() => [...document.querySelectorAll('.project .thumb')].at(-
 await page.waitForFunction(() => document.getElementById('home').hidden); await wait(1000);
 console.log('first project restored exactly:', snap === await g(() => JSON.stringify(window.gojo.project)));
 console.log('project file round trip:', await page.evaluate(async () => { const x = window.gojo, was = JSON.stringify(x.project), f = x.packProject(); await x.openProject(f); return JSON.stringify(x.project) === was; }));
-await click('‹ Projects'); await wait(1200);
+await page.evaluate(() => document.getElementById('homeBtn').click()); await wait(1200);
 const del = async () => page.evaluate(() => document.querySelector('.project .meta button').click());
 const count = () => g(() => document.querySelectorAll('.project').length);
 const n = await count(); await del(); await del(); await wait(1000);
@@ -106,7 +106,7 @@ if (await g(() => [...document.querySelectorAll('button')].some(b => b.textConte
   console.log('extracted:', await g(() => JSON.stringify(window.gojo.project.layers.map(l => [l.type, l.name, l.volume]))), 'export frames:', await g(async () => (await window.gojo.exportVideo({ fps: 30, res: 720 })).frames));
 } else console.log('test clip has no sound, extract not exercised');
 // Cut, then drag a clip up a row with snapping.
-await click('+ New project'.length ? '‹ Projects' : ''); await wait(1200); await click('+ New project'); await wait(500);
+await page.evaluate(() => document.getElementById('homeBtn').click()); await wait(1200); await click('+ New project'); await wait(500);
 await (await page.$('#import')).uploadFile('test/clip.mp4'); await wait(2500);
 await g(() => window.gojo.app.seek(0.7)); await wait(500); await page.click('#split'); await wait(500);
 const layers = () => g(() => JSON.stringify(window.gojo.project.layers.map(l => [l.type, +l.start.toFixed(2), +l.dur.toFixed(2), +l.inPoint.toFixed(2)])));

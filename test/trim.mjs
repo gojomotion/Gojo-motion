@@ -28,7 +28,7 @@ await drag(...await edge(0, 'r'), 120); console.log('right edge back out:', awai
 await drag(...await edge(0, 'l'), 40); console.log('left edge in:', await clips());
 await drag(...await edge(0, 'l'), -120); console.log('left edge back out:', await clips());
 // with the playhead sitting on a trimmed end (what the Trim end button leaves behind)
-await g(() => { window.gojo.app.seek(0.8); }); await wait(200); await press('Trim end'); await wait(300); console.log('trim end button:', await clips());
+await g(() => { window.gojo.app.seek(0.8); }); await wait(200); await g(() => document.querySelector('[data-cut=end]').click()); await wait(300); console.log('trim end button:', await clips());
 await drag(...await edge(0, 'r'), 80); console.log('dragged out from under the playhead:', await clips());
 // a second clip dropped near the first one's end locks exactly onto it, even with the playhead close by
 await g(() => { const x = window.gojo, a = x.project.layers[0]; a.start = 0; a.dur = 1.0037; a.inPoint = 0; x.project.layers.push({ ...structuredClone(a), id: 'b', start: 1.5, dur: 0.4 }); x.state.selected = null; x.app.seek(1.03); x.app.refresh(); }); await wait(500);
@@ -39,6 +39,6 @@ console.log('gap after snapping (seconds):', await g(() => { const [a, b] = wind
 // extend with the buttons, and with the left edge when the clip already sits at 0s
 await g(() => { const x = window.gojo, a = x.project.layers[0]; x.project.layers.splice(1); Object.assign(a, { start: 0, dur: 0.5, inPoint: 0.6 }); x.project.layers.push({ ...structuredClone(a), id: 'long', start: 0, dur: 2 }); x.state.selected = a.id; x.app.seek(1.2); x.app.refresh(); }); await wait(400);
 await drag(...await edge(1, 'l'), -24); console.log('left edge out at 0s:', await clips());
-await press('Trim end'); await wait(300); console.log('Trim end past the clip stretches it:', await clips());
+await g(() => document.querySelector('[data-cut=end]').click()); await wait(300); console.log('Trim end past the clip stretches it:', await clips());
 console.log('errors:', errors);
 await browser.close();

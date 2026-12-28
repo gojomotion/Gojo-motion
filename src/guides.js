@@ -2,14 +2,14 @@
 import { project } from './model.js';
 const $ = id => document.getElementById(id);
 /**
- * Snaps a dragged position (canvas centre is 0, 0) when within a few screen pixels of the centre or, if the layer's
+ * Snaps a dragged position (canvas centre is 0, 0) when within a few screen pixels of (no centre lock) the middle or, if the layer's
  * reach is given, of the spot on each edge where the layer is exactly off screen. Never clamps: drag on and it lets go.
  * k = project pixels per screen pixel; box = { left, right, top, bottom } relative to the position.
  */
 export function snapPosition(x, y, k, box) {
   const near = 10 * k;
   // each target: [position, where to draw the guide as a fraction of the canvas]
-  const lock = (v, size, lo, hi) => [[0, 0.5], ...(box ? [[-size / 2 - hi, 0], [size / 2 - lo, 1]] : [])].find(([to]) => Math.abs(v - to) < near);
+  const lock = (v, size, lo, hi) => (box ? [[-size / 2 - hi, 0], [size / 2 - lo, 1]] : []).find(([to]) => Math.abs(v - to) < near);
   const hx = lock(x, project.width, box?.left, box?.right), hy = lock(y, project.height, box?.top, box?.bottom);
   const c = $('view').getBoundingClientRect(), s = $('stage').getBoundingClientRect();
   Object.assign($('guideX').style, { left: `${c.left - s.left + c.width * (hx?.[1] ?? 0.5)}px`, top: `${c.top - s.top}px`, height: `${c.height}px` });

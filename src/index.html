@@ -14,16 +14,19 @@
 <body>
 <div id="app">
   <header>
-    <button id="homeBtn" title="Back to your projects">‹ Projects</button>
+    <button id="homeBtn" title="Back to your projects" aria-label="Projects">⇤</button>
+    <span id="projName" translate="no"></span>
+    <div id="layerbar" hidden></div>
     <div class="brand">GOJO<b>MOTION</b></div>
-    <button id="fileBtn">File</button>
+    <button id="fileBtn" aria-label="File">⚙</button>
     <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
     <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
-    <button id="settingsBtn">Project</button>
-    <button id="exportBtn" class="primary">Export</button>
+    <button id="settingsBtn" aria-label="Project" title="Canvas and project settings">▭</button>
+    <button id="exportBtn" class="primary" aria-label="Export">⇪</button>
   </header>
   <main id="stage">
     <canvas id="view"></canvas>
+    <div id="selbox" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div id="handle" title="Drag to move the selected layer" hidden></div>
     <div id="pivot" title="Pivot" hidden></div>
     <i id="guideX" class="guide" hidden></i><i id="guideY" class="guide" hidden></i>
@@ -38,6 +41,7 @@
       <button id="nextFrame" title="Forward one frame (Right arrow)" aria-label="Forward one frame">▶︎❘</button>
       <button id="nextMark" title="Next marker (.)" aria-label="Next marker">⇥</button>
       <button id="toEnd" title="Go to end (End)" aria-label="Go to end">⏭</button>
+      <button id="clipMenu" class="phone" title="Copy or paste" aria-label="Copy or paste">⎘</button><button id="markBtn" class="phone" title="Add or remove a marker" aria-label="Marker">⚑</button>
       <span id="clock">0.00 / 0.00</span>
     </div>
     <div class="toolrow">
@@ -58,6 +62,7 @@
   </section>
   <section id="timeline"><div id="scroller"><div id="tl"><div id="ruler"></div><div id="rows"></div></div></div><div id="triminfo" hidden></div><div id="playhead" title="Drag to move through the video"><b></b></div></section>
   <aside id="inspector"></aside>
+  <button id="fab" aria-label="Add" hidden>+</button>
 </div>
 <div id="home" hidden></div>
 <dialog id="library"></dialog>

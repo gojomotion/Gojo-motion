@@ -14,20 +14,29 @@ export function h(tag, attrs = {}, ...kids) {
   el.append(...kids.flat(Infinity).filter(x => x != null && x !== false));
   return el;
 }
-/** Speed for video and audio: the same footage in less or more time. Keyframes stretch with it. */
+/** Speed for video and audio, applied while the slider moves. The same footage in less or more time; keyframes stretch with it. */
 function speedControl(app, l) {
+  let dragging = false;
+  const value = h('b', { class: 'speedvalue' }), num = h('input', { type: 'number', min: 0.25, max: 4, step: 0.05, 'aria-label': 'Speed value' });
+  const range = h('input', { type: 'range', class: 'ruler', min: 0.25, max: 4, step: 0.05, value: speedOf(l), 'aria-label': 'Speed' });
+  const chips = [0.25, 0.5, 1, 1.5, 2, 4].map(v => h('button', { 'data-speed': v, onclick: () => { app.pause(); app.snapshot(); set(v); app.refresh(); } }, `${v}x`));
+  const show = () => {
+    value.textContent = `${speedOf(l).toFixed(2)}x`; if (document.activeElement !== num) num.value = speedOf(l);
+    chips.forEach(c => c.classList.toggle('on', +c.dataset.speed === speedOf(l)));
+  };
   const set = v => {
     const next = Math.min(4, Math.max(0.25, v)), k = speedOf(l) / next;
     if (!Number.isFinite(k) || k === 1) return;
-    app.pause(); app.snapshot();
     const stretch = o => { for (const p of Object.values(o ?? {})) if (p?.keys) p.keys.forEach(key => (key.t *= k)); };
     stretch(l.props); stretch({ volume: l.volume }); l.effects.forEach(f => stretch(f.params));
-    l.dur *= k; l.speed = next; app.refresh();
+    l.dur *= k; l.speed = next;
   };
-  return h('div', { class: 'speed' }, h('div', { class: 'prop' }, h('span', {}, 'Speed'),
-    h('input', { type: 'range', min: 0.25, max: 4, step: 0.05, value: speedOf(l), 'aria-label': 'Speed', onchange: e => set(+e.target.value) }),
-    h('input', { type: 'number', min: 0.25, max: 4, step: 0.05, value: speedOf(l), 'aria-label': 'Speed value', onchange: e => set(+e.target.value) })),
-    h('div', { class: 'chips' }, [0.25, 0.5, 1, 1.5, 2, 4].map(v => h('button', { class: speedOf(l) === v ? 'on' : '', 'data-speed': v, onclick: () => set(v) }, `${v}x`))));
+  // one undo step per drag; playback keeps going and follows the slider
+  range.oninput = () => { if (!dragging) { dragging = true; app.snapshot(); } set(+range.value); app.retime(); show(); };
+  range.onchange = () => { dragging = false; app.refresh(); };
+  num.onchange = () => { app.snapshot(); set(+num.value); app.refresh(); };
+  show();
+  return h('div', { class: 'speed' }, value, range, num, h('div', { class: 'chips' }, chips));
 }
 export const selected = () => project.layers.find(l => l.id === state.selected);
 const localTime = l => Math.min(l.dur, Math.max(0, state.time - l.start));
@@ -47,6 +56,11 @@ let section = null, sectionLayer = null; // which tool of the selected layer is 
 /** Update keyframed values while the playhead moves, without rebuilding the panel. */
 export const syncInspector = () => syncers.forEach(f => f());
 
+/** Order of the layer tools, as Alight Motion lays them out. */
+const AM_ORDER = ['fill', 'blend', 'transform', 'shape', 'text', 'effects', 'audio'];
+export { getSection as section };
+const getSection = () => section;
+export const closeSection = () => { section = null; };
 export function drawInspector(root, app) {
   const l = selected(), scroll = root.scrollTop;
   syncers = [];
@@ -113,11 +127,18 @@ export function drawInspector(root, app) {
   const select = (name, value, options, set) => h('div', { class: 'prop' }, h('span', {}, name),
     h('select', { 'aria-label': name, onchange: e => { app.snapshot(); set(e.target.value); app.refresh(); } }, options.map(([v, label]) => h('option', { value: v, selected: v === value && '' }, label))));
 
+  const reorder = (fx, by) => {
+    const i = l.effects.indexOf(fx), j = i + by;
+    if (j < 0 || j >= l.effects.length) return;
+    app.snapshot(); l.effects.splice(i, 1); l.effects.splice(j, 0, fx); app.refresh();
+  };
   // One effect on the layer: header buttons and its controls. Used by Effects and by Move & Transform > Shake.
   const fxCard = fx => {
       const def = EFFECTS[fx.type];
       return h('div', { class: `fx${fx.on ? '' : ' off'}${fx.closed ? ' closed' : ''}` }, h('header', {},
         h('button', { class: 'fold', 'aria-expanded': String(!fx.closed), title: 'Open or close', onclick: () => { fx.closed = !fx.closed; app.refresh(); } }, `${fx.closed ? '▸' : '▾'} ${def.name}`),
+        h('button', { 'aria-label': `Move ${def.name} up`, title: 'Apply earlier', 'data-fxup': '', disabled: l.effects[0] === fx && '', onclick: () => reorder(fx, -1) }, '▲'),
+        h('button', { 'aria-label': `Move ${def.name} down`, title: 'Apply later', 'data-fxdown': '', disabled: l.effects.at(-1) === fx && '', onclick: () => reorder(fx, 1) }, '▼'),
         h('button', { 'aria-label': `Duplicate ${def.name}`, title: 'Duplicate', onclick: () => { app.snapshot(); l.effects.splice(l.effects.indexOf(fx) + 1, 0, { ...structuredClone(fx), id: uid(), closed: false }); app.refresh(); } }, '⧉'),
         h('button', { onclick: () => { app.snapshot(); fx.on = !fx.on; app.refresh(); } }, fx.on ? 'On' : 'Off'),
         h('button', { 'aria-label': `Remove ${def.name}`, onclick: () => { app.snapshot(); l.effects.splice(l.effects.indexOf(fx), 1); app.refresh(); } }, '✕')),
@@ -138,18 +159,33 @@ export function drawInspector(root, app) {
   const tools = [
     visual && ['transform', 'Move & Transform', '✥'], visual && ['effects', `Effects${l.effects.length ? ` (${l.effects.length})` : ''}`, '✦'],
     visual && l.type !== 'null' && ['blend', 'Blending & Opacity', '◑'], l.type === 'text' && ['text', 'Text', 'T'], l.type === 'shape' && ['fill', 'Color & Fill', '◍'], l.type === 'shape' && ['shape', 'Shape Options', '◯'],
-    hasSound && ['audio', 'Audio & Beats', '♪'],
+    hasSound && ['audio', 'Audio & Beats', '♪'], (l.type === 'video' || l.type === 'audio') && ['speed', 'Speed', '◔'],
   ].filter(Boolean);
-  const open = id => { section = id; drawInspector(root, app); root.scrollTop = 0; app.redraw(); };
+  const open = id => { section = id; app.refresh(); root.scrollTop = 0; };
   if (section && !tools.some(t => t[0] === section)) section = null;
-  if (section) root.append(h('div', { class: 'sectionbar' }, h('button', { 'aria-label': 'Back to layer menu', onclick: () => open(null) }, '←'), h('b', {}, tools.find(t => t[0] === section)[1])));
-  else root.append(h('h3', {}, h('span', {}, `${l.type} layer`), ': ', h('span', { translate: 'no' }, l.name)), h('div', { class: 'cuts' },
-    h('button', { 'data-cut': 'start', title: 'Remove everything before the playhead', onclick: () => app.trim('start') }, '⇤✂ Trim start'),
-    h('button', { 'data-cut': 'split', title: 'Cut in two at the playhead', onclick: () => document.getElementById('split').click() }, '✂ Split'),
-    h('button', { 'data-cut': 'end', title: 'Remove everything after the playhead', onclick: () => app.trim('end') }, 'Trim end ✂⇥')), h('div', { class: 'tiles' }, tools.map(([id, name, glyph]) => h('button', { 'data-tool': id, onclick: () => open(id) }, h('b', {}, glyph), name))), h('div', { class: 'chips' },
-    h('button', { onclick: () => app.move(l, 1) }, 'Move up'), h('button', { onclick: () => app.move(l, -1) }, 'Move down'),
-    h('button', { onclick: () => { app.snapshot(); l.hidden = !l.hidden; app.refresh(); } }, l.hidden ? 'Show' : 'Hide')));
-  if (!section && (l.type === 'video' || l.type === 'audio')) root.append(speedControl(app, l));
+  if (!section) {
+    const timed = l.type === 'video' || l.type === 'audio';
+    const cut = (id, glyph, name, title, run) => h('button', { 'data-cut': id, title, 'aria-label': name, onclick: run }, h('b', {}, glyph), h('small', {}, name));
+    root.append(h('div', { class: 'amrow' },
+      timed && h('button', { 'data-tool': 'speed', 'aria-label': 'Speed', onclick: () => open('speed') }, h('b', {}, '◔'), h('small', {}, 'Speed')),
+      // as in Alight Motion: with the playhead off the clip, the cut buttons become "bring it here" and "stretch to here"
+      cut('move', '⇥▭', 'Move here', 'Slide the whole clip to the playhead', () => app.moveHere(l)),
+      cut('extend', '⟼', 'Extend here', 'Stretch the clip out to the playhead', () => app.trim(state.time < l.start ? 'start' : 'end')),
+      cut('start', '⇤✂', 'Trim start', 'Remove everything before the playhead', () => app.trim('start')),
+      cut('split', '✂', 'Split', 'Cut in two at the playhead', () => document.getElementById('split').click()),
+      cut('end', '✂⇥', 'Trim end', 'Remove everything after the playhead', () => app.trim('end')),
+      timed && hasSound && h('button', { 'data-tool': 'volume', 'aria-label': 'Volume', onclick: () => open('audio') }, h('b', {}, '🔊'), h('small', {}, 'Volume'))),
+    h('div', { class: 'tiles' }, AM_ORDER.map(id => tools.find(t => t[0] === id)).filter(Boolean).map(([id, name, glyph]) => h('button', { 'data-tool': id, onclick: () => open(id) }, h('b', {}, glyph), name)),
+      h('button', { 'data-tool': 'presets', onclick: e => { const r = e.currentTarget.getBoundingClientRect(); app.presets(l, r.left, r.top); } }, h('b', {}, '☆'), 'Presets')));
+  }
+  if (section === 'speed') root.append(speedControl(app, l));
+  if (!section) {
+    const row = root.querySelector('.amrow'), swap = () => {
+      const off = state.time < l.start - 1e-6 || state.time > l.start + l.dur + 1e-6;
+      row.querySelectorAll('[data-cut]').forEach(b => (b.hidden = ['move', 'extend'].includes(b.dataset.cut) !== off));
+    };
+    syncers.push(swap); swap();
+  }
   const framed = l.type === 'video' || l.type === 'image';
   // Fit: whole picture visible. Fill: zoomed to cover. Stretch: squashed to the canvas. All three centre it.
   const compose = fit => {
@@ -159,9 +195,7 @@ export function drawInspector(root, app) {
   };
   const fits = () => h('div', { class: 'cuts fits' }, [['contain', 'Fit to canvas'], ['cover', 'Fill canvas'], ['stretch', 'Stretch to canvas']].map(([v, label]) =>
     h('button', { 'data-fit': v, class: l.fit === v ? 'on' : '', onclick: () => compose(v) }, label)));
-  if (framed && (!section || section === 'transform')) root.append(fits());
-  if (!section && l.type !== 'audio' && l.type !== 'adjust' && (parentChoices(l).length || l.parent)) root.append(select('Parent', l.parent ?? '',
-    [['', 'None'], ...parentChoices(l).map(x => [x.id, x.group ? x.name : x.type === 'text' ? x.text : x.name])], v => setParent(l, project.layers.find(x => x.id === v))));
+  if (framed && section === 'transform') root.append(fits());
   if (!section && l.group) root.append(h('button', { class: 'wide', 'data-sel': 'ungroup', onclick: () => { app.snapshot(); childrenOf(l).forEach(c => setParent(c, null)); project.layers.splice(project.layers.indexOf(l), 1); state.selected = null; app.refresh(); } }, `Ungroup (${childrenOf(l).length} layers)`));
   if (section === 'transform') root.append(transformPanel(l, app, { syncers, localTime, shakePanel }));
 
