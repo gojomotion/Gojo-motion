@@ -139,15 +139,17 @@ export function drawPlayhead() {
   }
   const head = $('playhead'), x = wide.matches || holding ? at - s.scrollLeft : PAD;
   head.style.left = `${x}px`; head.hidden = x < -2 || x > s.clientWidth + 2;
-  // keyframes under the red line swell the way they do under a mouse
-  const line = head.getBoundingClientRect(), mid = line.left + line.width / 2;
-  for (const key of $('rows').querySelectorAll('u')) { const r = key.getBoundingClientRect(); key.classList.toggle('under', !head.hidden && Math.abs(r.left + r.width / 2 - mid) < Math.max(0.6, state.zoom / 120)); }
   head.querySelector('b').textContent = stamp(state.time);
   // as in Alight Motion: on a beat marker's own frame the flag pops and the whole playhead turns red
   const near = state.playing ? 1 / 40 : Math.max(0.6 / state.zoom, 1 / 120);
   let onBeat = false;
   for (const flag of $('ruler').querySelectorAll('.mark')) { const hit = Math.abs(flag.dataset.at - state.time) < near; flag.classList.toggle('on', hit); onBeat ||= hit; }
   head.classList.toggle('beat', onBeat);
+  // keyframes swell the way they do under a mouse, again only on their own frame (by time, so pixel rounding cannot miss)
+  for (const clip of $('rows').querySelectorAll('.clip')) {
+    const start = project.layers.find(l => l.id === clip.dataset.id)?.start ?? 0;
+    for (const key of clip.querySelectorAll('u')) key.classList.toggle('under', !head.hidden && Math.abs(start + Number(key.dataset.t) - state.time) < near);
+  }
 }
 
 /**
