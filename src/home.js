@@ -3,7 +3,7 @@ import { listProjects, loadProject, newProject, deleteProject, renameProject, op
 import { h } from './inspector.js';
 import { showControls } from './help.js';
 import { openTool } from './tools.js';
-import { updateNotice, linkedCode } from './site.js';
+import { onOpen as openPopups, linkedCode } from './site.js';
 
 const root = () => document.getElementById('home');
 export const homeOpen = () => !root().hidden;
@@ -51,6 +51,6 @@ export async function showHome({ onOpen, onError }) {
     list);
   root().hidden = false;
   if (linkedCode()) list.before(h('p', { class: 'update' }, 'You opened a share link. Open a project, long-press a clip, then Paste share code.'));
-  updateNotice().then(note => note && root().querySelector('.hometools')?.before(note));
+  openPopups();
   await draw().catch(e => app.onError(`Could not read your projects: ${e.message}`));
 }

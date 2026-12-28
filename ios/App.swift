@@ -45,6 +45,11 @@ final class EditorController: UIViewController, WKNavigationDelegate, WKUIDelega
         decisionHandler(action.shouldPerformDownload ? .download : .allow)
     }
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
+    // Links to the website (updates) open in Safari.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url, url.scheme == "https" { UIApplication.shared.open(url) }
+        return nil
+    }
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename name: String, completionHandler: @escaping (URL?) -> Void) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
