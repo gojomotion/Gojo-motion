@@ -12,6 +12,7 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
+  'Text no longer has a built-in shadow',
   'Audio effects: underwater, echo, voice filters and more',
   'Tapping clips or empty space no longer moves the playhead',
   'Exports keep your colors, and Quality starts at Max',

@@ -71,8 +71,8 @@ export function textSource(layer) {
   const font = `900 ${size}px ${layer.font ? `"${layer.font}", ` : ''}system-ui, -apple-system, "Segoe UI", sans-serif`, lines = (layer.text || ' ').split('\n');
   g.font = font;
   c.width = Math.ceil(Math.max(...lines.map(l => g.measureText(l).width)) + size); c.height = Math.ceil(lines.length * size * 1.15 + size * 0.5);
-  g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = layer.color; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = size / 10;
-  lines.forEach((l, i) => { const y = size * 0.25 + size * 1.15 * (i + 0.5); g.strokeText(l, c.width / 2, y); g.fillText(l, c.width / 2, y); });
+  g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = layer.color;
+  lines.forEach((l, i) => { const y = size * 0.25 + size * 1.15 * (i + 0.5); g.fillText(l, c.width / 2, y); });
   const src = { image: c, width: c.width, height: c.height };
   texts.set(layer.id, { key, src });
   return src;

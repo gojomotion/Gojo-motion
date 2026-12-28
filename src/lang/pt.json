@@ -299,5 +299,6 @@
   "Tapping clips or empty space no longer moves the playhead": "Tocar em clipes ou no vazio não move mais o cursor",
   "Exports keep your colors, and Quality starts at Max": "A exportação mantém suas cores e a qualidade começa no Máx.",
   "HDR now lives only in HDR method": "O HDR agora fica só no método HDR",
-  "Phones show a dot where you touch": "O celular mostra um ponto onde você toca"
+  "Phones show a dot where you touch": "O celular mostra um ponto onde você toca",
+  "Text no longer has a built-in shadow": "O texto não tem mais sombra embutida"
 }
