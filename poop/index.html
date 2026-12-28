@@ -25,13 +25,14 @@
   .bar { width: 100%; max-width: 360px; height: 18px; border: 3px solid #222; border-radius: 10px; background: #fff; overflow: hidden; flex: none; }
   .bar i { display: block; height: 100%; width: 0; background: #8a5a2b; }
   .name { font-weight: 900; flex: none; }
-  .tap { width: 100%; max-width: 360px; font-size: 24px; flex: none; height: 19%; min-height: 58px; touch-action: none; }
-  .tap.down { transform: translateY(4px); box-shadow: none; }
+  .tap { flex: none; padding: 14px 0; font-size: 24px; font-weight: 900; pointer-events: none; }
+  .side.down { filter: brightness(.94); }
+  #play.racing #quit { display: none; }
   #banner { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; pointer-events: none; font-size: 56px; font-weight: 900; color: #fff; -webkit-text-stroke: 3px #222; z-index: 2; }
   #after { position: absolute; left: 50%; top: 50%; transform: translate(-50%, 34px); display: none; gap: 10px; z-index: 3; white-space: nowrap; }
   #quit { position: absolute; right: 8px; top: calc(8px + env(safe-area-inset-top)); z-index: 3; padding: 2px 10px; font-size: 14px; }
   #play.online .side[data-p="1"] { flex: .7; }
-  #play.online .side[data-p="1"] .tap { visibility: hidden; height: 0; min-height: 0; border: 0; padding: 0; }
+  #play.online .side[data-p="1"] .tap { display: none; }
   @media (orientation: portrait) { #play.local .side[data-p="1"] { transform: rotate(180deg); order: -1; } }
   @media (orientation: landscape) { #play.on { flex-direction: row; } #play.online .side[data-p="1"] { flex: .7; } }
   #play.over .tap { visibility: hidden; }
@@ -57,8 +58,8 @@
 </div>
 <div id="play">
   <button id="quit" class="alt">✕</button>
-  <div class="side" data-p="0"><div class="name"></div><div class="bar"><i></i></div><canvas width="360" height="360"></canvas><button class="tap">PUSH!</button></div>
-  <div class="side" data-p="1"><div class="name"></div><div class="bar"><i></i></div><canvas width="360" height="360"></canvas><button class="tap">PUSH!</button></div>
+  <div class="side" data-p="0"><div class="name"></div><div class="bar"><i></i></div><canvas width="360" height="360"></canvas><div class="tap">TAP ANYWHERE!</div></div>
+  <div class="side" data-p="1"><div class="name"></div><div class="bar"><i></i></div><canvas width="360" height="360"></canvas><div class="tap">TAP ANYWHERE!</div></div>
   <div id="banner"></div>
   <div id="after"><button id="again">Rematch</button></div>
 </div>

@@ -45,6 +45,7 @@ function update(next) {
   }
   $('after').style.display = s.phase === 'over' ? 'flex' : 'none';
   $('play').classList.toggle('over', s.phase === 'over');
+  $('play').classList.toggle('racing', s.phase === 'race' || s.phase === 'out');
   $('again').textContent = mode === 'online' && s.ready[you] ? 'Waiting…' : mode === 'online' && s.ready[1 - you] ? 'Friend wants a rematch!' : 'Rematch';
   sides.forEach((el, side) => {
     const p = seatOf(side);
@@ -75,10 +76,10 @@ function localRound() {
   }, ROUND);
 }
 const a0 = i => s.size[i];
+// The whole screen is the button. Online, both halves count for you; same screen, each half is one player.
 sides.forEach((el, side) => {
-  const b = el.querySelector('.tap');
-  b.onpointerdown = e => { e.preventDefault(); b.classList.add('down'); push(side); };
-  b.onpointerup = b.onpointercancel = b.onpointerleave = () => b.classList.remove('down');
+  el.onpointerdown = e => { e.preventDefault(); el.classList.add('down'); push(mode === 'online' ? 0 : side); };
+  el.onpointerup = el.onpointercancel = el.onpointerleave = () => el.classList.remove('down');
 });
 addEventListener('keydown', e => {
   if (e.repeat || !$('play').classList.contains('on')) return;
