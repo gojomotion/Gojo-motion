@@ -55,7 +55,7 @@ jobs:
           for f in GojoMotion-Setup.exe GojoMotion.ipa GojoMotion-Mac.zip GojoMotion.apk; do test -s "files/$f"; done
           rm -f files/GojoMotion.html
           gh release delete "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --yes || true
-          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion B1.2" --notes "Gojo Motion B1.2, public beta. Connect your phone and PC to sync projects." --latest
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion B2" --notes "Gojo Motion B2, public beta. Hide layers, drag clips anywhere, cubic in and draggable bounce, real 3D cube." --latest
           gh release delete v1.6.0 --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
       - name: Record the result
         if: always()

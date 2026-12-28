@@ -137,7 +137,7 @@ a.btn{text-decoration:none;display:inline-block}
 @media (max-width:899px) and (max-height:750px){.xf{height:196px}.tools button{font-size:0}.tools b{font-size:18px}}
 /* moving playhead, bigger clips */
 #tl{cursor:default}#ruler{cursor:ew-resize}
-.row{height:46px}.clip{line-height:38px}.clip em{width:14px}.clip.dragging{z-index:5;opacity:.85;cursor:grabbing}
+.row{height:46px}.clip{line-height:38px}.clip em{width:14px}.clip.dragging{z-index:5;opacity:.85;cursor:grabbing;outline:2px solid #fff;outline-offset:-2px}.clip.atplayhead{outline:3px solid var(--hot);outline-offset:-3px}
 .wave{height:100%}
 .markline{position:absolute;top:0;bottom:0;width:1px;background:rgba(46,230,197,.55);pointer-events:none;z-index:1}
 #rows{position:relative;min-height:120px}
@@ -182,7 +182,7 @@ a.btn{text-decoration:none;display:inline-block}
 /* row name on its own line, keyframes and curves under it */
 .lane{height:46px}.lane span{margin-top:0;line-height:15px;display:inline-block;vertical-align:top}.lane u{top:25px}.lane i{top:30px}.curveseg{top:20px}
 /* keyframe diamonds grow when pointed at or held, so they are easy to grab */
-.clip u,.lane u{transition:transform .08s}.clip u:hover,.lane u:hover,.clip u:active,.lane u:active{transform:rotate(45deg) scale(1.8);z-index:4;box-shadow:0 0 8px #ffd84d}
+.clip u,.lane u{transition:transform .08s}.clip u:hover,.lane u:hover,.clip u:active,.lane u:active,.clip u.under,.lane u.under{transform:rotate(45deg) scale(1.8);z-index:4;box-shadow:0 0 8px #ffd84d}
 @media (max-width:620px){header{gap:3px}header button{padding:7px 6px;font-size:13px}}
 #modal ul{margin:0 0 4px 18px;font-size:13px;line-height:1.5}#modal h3{margin-top:10px}#modal{overflow:auto}
 #transport button{height:34px}#transport [hidden]{display:none}
@@ -210,3 +210,5 @@ a.btn{text-decoration:none;display:inline-block}
 #home .release{text-align:center;margin:6px 0 0}
 .connect canvas.qr{display:block;margin:0 auto;max-width:100%;height:auto;border-radius:8px}.connect .stack{display:flex;flex-direction:column;gap:8px;margin:12px 0}.connect .stack button{padding:12px}.connect form input{flex:1;min-width:0}.synckey{font:600 14px ui-monospace,monospace;text-align:center;word-break:break-all;user-select:all}#home .syncline{text-align:center;margin:2px 0 0}
 .connect ol,.connect ul{padding-left:20px;line-height:1.7}.connect a{color:var(--accent)}.connect header h2{font-size:18px}
+#rows .eye{position:sticky;left:3px;z-index:3;display:block;width:26px;height:26px;margin:0 0 0 -30px;transform:translateY(6px);padding:0;border:0;border-radius:7px;background:#151926e6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8ebff' stroke-width='2'%3E%3Cpath d='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/18px no-repeat;cursor:pointer}
+#rows .eye.shut{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff8a8a' stroke-width='2'%3E%3Cpath d='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM4 20L20 4'/%3E%3C/svg%3E")}

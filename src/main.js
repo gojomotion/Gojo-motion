@@ -1,6 +1,6 @@
 import { onRemoteChange, start as startSync } from './sync.js';
 import { RELEASE } from './site.js';
-import { project, assets, state, newLayer, uid, projectEnd, activeAt, valueAt, setValue, toggleKey, keyIndex, isKeyed, TRANSFORM } from './model.js';
+import { project, assets, state, newLayer, uid, projectEnd, activeAt, valueAt, setValue, toggleKey, keyIndex, isKeyed, TRANSFORM, isHidden } from './model.js';
 import { packProject, openProject, autosave, useThumbnail, isSaved } from './store.js';
 import { showHome, homeOpen, refreshHome } from './home.js';
 import { freezeFrame } from './freeze.js';
@@ -32,21 +32,33 @@ function source(l) {
   const el = elementFor(l, () => (dirty = true));
   return el.readyState >= 2 ? { image: el, width: el.videoWidth, height: el.videoHeight } : null;
 }
-function syncMedia() {
+// Sound plays on its own clock. Seeking a playing element to chase the picture makes it stutter and drag,
+// so while one is audible the timeline follows it, and the others are only moved if they are far off.
+function syncMedia(now) {
+  let master = null;
   for (const l of project.layers) {
     if (l.type !== 'video' && l.type !== 'audio') continue;
     const el = elementFor(l, () => (dirty = true)), on = activeAt(l, state.time), want = l.inPoint + Math.max(0, state.time - l.start);
     const volume = Math.min(1, Math.max(0, valueAt(l.volume, Math.max(0, state.time - l.start))));
     el.volume = volume;
-    el.muted = l.hidden || volume === 0;
+    el.muted = isHidden(l) || volume === 0;
     if (state.playing && on) {
-      if (el.paused) { el.currentTime = want; el.play().catch(() => {}); } else if (Math.abs(el.currentTime - want) > 0.15) el.currentTime = want;
+      const drift = el.currentTime - want;
+      if (el.paused) { if (Math.abs(drift) > 0.05) el.currentTime = want; el.play().catch(() => {}); }
+      else if (!el.seeking && el.readyState >= 3) {
+        if (Math.abs(drift) > (el.muted ? 0.25 : 0.75)) el.currentTime = want;
+        else if (!el.muted && (!master || l.type === 'audio')) master = { drift };
+      }
     } else {
       if (!el.paused) el.pause();
-      if (on && Math.abs(el.currentTime - want) > 0.02 && !el.seeking) el.currentTime = want;
+      const soon = state.playing && l.start > state.time && l.start - state.time < 1; // cue the next clip so it starts on time
+      const at = soon ? l.inPoint : want;
+      if ((on || soon) && Math.abs(el.currentTime - at) > 0.02 && !el.seeking) el.currentTime = at;
     }
   }
+  if (master && now) clockStart -= master.drift * 100; // ease the picture a tenth of the way to the sound each frame
 }
+
 function tick(now) {
   if (state.playing) {
     slow = now - before > 28 ? slow + 1 : Math.max(0, slow - 1);
@@ -60,7 +72,7 @@ function tick(now) {
   }
   if (dirty && !exporting) {
     dirty = false;
-    syncMedia();
+    syncMedia(now);
     renderer.render(state.time, Math.min(1, PREVIEW / Math.min(project.width, project.height)), source);
     drawPlayhead();
     placeHandle();
@@ -152,7 +164,7 @@ onFontReady(() => (dirty = true));
 app.hasEffects = hasEffects; app.copyEffects = l => copyEffects(app, l); app.pasteEffects = l => pasteEffects(app, l);
 const press = id => () => $(id).click();
 const under$ = b => { const r = b.getBoundingClientRect(); return [r.left, r.bottom + 4]; };
-$('tl').oncontextmenu = e => { if (!hasLayer() || e.target.closest('.clip, .lane, .key')) return; e.preventDefault(); popup([['Paste copied layer', () => pasteLayer(app)]], e.clientX, e.clientY); };
+$('tl').oncontextmenu = e => { if (!hasLayer() || e.target.closest('.clip, .lane, .key, .eye')) return; e.preventDefault(); popup([['Paste copied layer', () => pasteLayer(app)]], e.clientX, e.clientY); };
 $('addMenu').onclick = () => popup([hasLayer() && ['Paste copied layer', () => pasteLayer(app)], ['Video, photo or music', press('import')], ['Text', press('addText')], ['Shape', press('addShape')], ['Effects layer', press('addAdjust')], ['Null object', press('addNull')]], ...under$($('addMenu')));
 $('moreMenu').onclick = () => {
   const l = selected();
@@ -218,7 +230,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('beforeunload', e => { if (!isSaved()) e.preventDefault(); });
 
 // Drag on the preview, or its centre handle, to position the selected layer. Keyframed positions get a key at the playhead.
-const movable = () => { const l = selected(); return l && l.type !== 'audio' && l.type !== 'adjust' && !l.hidden ? l : null; };
+const movable = () => { const l = selected(); return l && l.type !== 'audio' && l.type !== 'adjust' && !isHidden(l) ? l : null; };
 function placeHandle() {
   const l = movable(), handle = $('handle');
   handle.hidden = !l || state.playing || !activeAt(l, state.time);

@@ -9,5 +9,6 @@ is('sine at 1/8', at(0.125).x, 70.711); is('triangle at 1/8', at(0.125, { wave: 
 is('ramp 0 to 4 Hz over 2 s', cycles({ keys: [{ t: 0, v: 0, ease: 'linear' }, { t: 2, v: 4, ease: 'linear' }] }, 2), 4);
 is('after the ramp it keeps counting', cycles({ keys: [{ t: 0, v: 0, ease: 'linear' }, { t: 2, v: 4, ease: 'linear' }] }, 3), 8);
 is('old project phase 90 degrees', (() => { const p = { frequency: 1, angle: 0, magnitude: 100, phase: 90, zoom: 0 }, s = { x: 0, y: 0, scale: 1 }; EFFECTS.oscillate.motion(p, 0, s, { raw: p }); return s.x; })(), 100);
-is('cubic out preset', CURVES['cubic out'][1], 1);
+is('cubic out preset', CURVES['cubic out'][2], 0.6);
+is('cubic in mirrors it', CURVES['cubic in'][0], 1 - CURVES['cubic out'][2]);
 if (bad) process.exit(1);

@@ -16,4 +16,4 @@ javac -nowarn -source 8 -target 8 -classpath "$jar" -d $out/classes android/java
 (cd $out/dex && zip -q ../base.apk classes.dex)
 "$tools/zipalign" -f -p 4 $out/base.apk dist/GojoMotion-unsigned.apk
 # B1.1 Mac
-# B1.2 Mac
+# B2 Mac

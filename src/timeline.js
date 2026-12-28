@@ -1,6 +1,6 @@
 // Timeline: the clips stay put and the playhead travels across them; the view pages along when it reaches the edge.
 // One row per layer (top row = front); drag a clip to move it (up or down to restack), its edges to trim.
-import { project, assets, state, projectEnd, isKeyed, TRANSFORM } from './model.js';
+import { project, assets, state, projectEnd, isKeyed, isHidden, TRANSFORM } from './model.js';
 import { EFFECTS } from './effects.js';
 import { allMarkers, audioOf, drawWave } from './markers.js';
 import { h } from './inspector.js';
@@ -78,6 +78,11 @@ function lanes(l, app) {
   });
 }
 const snap = t => Math.round(t * 120) / 120;
+export function toggleHidden(app, l) {
+  app.snapshot();
+  l.hidden = !l.hidden;
+  app.refresh();
+}
 
 export function drawTimeline(app) {
   const z = state.zoom;
@@ -94,15 +99,17 @@ export function drawTimeline(app) {
   const lines = marks.map(m => h('div', { class: 'markline', style: `left:${m * z}px` }));
   $('rows').replaceChildren(...lines, ...[...project.layers].reverse().flatMap(l => {
     const label = l.type === 'text' ? l.text : l.type === 'adjust' ? 'FX layer' : l.group ? `⊟ ${l.name}` : l.name;
-    const clip = h('div', { class: `clip ${l.type}${l.id === state.selected ? ' sel' : ''}${l.hidden ? ' off' : ''}`, 'data-id': l.id, style: `left:${l.start * z}px;width:${Math.max(24, l.dur * z)}px` },
+    const clip = h('div', { class: `clip ${l.type}${l.id === state.selected ? ' sel' : ''}${isHidden(l) ? ' off' : ''}`, 'data-id': l.id, style: `left:${l.start * z}px;width:${Math.max(24, l.dur * z)}px` },
       label, h('em', { class: 'l' }), h('em', { class: 'r' }), keyTimes(l).map(t => h('u', { style: `left:${t * z}px`, 'data-t': t })));
-    clip.onpointerdown = e => { if (e.button === 0) drag(e, l, clip, app); };
-    clip.oncontextmenu = e => { e.preventDefault(); state.selected = l.id; app.refresh(); layerMenu(l, app, e.clientX, e.clientY); };
+    clip.onpointerdown = e => { touching = false; if (e.button === 0) drag(e, l, clip, app); };
+    clip.oncontextmenu = e => { e.preventDefault(); if (touching) return; state.selected = l.id; app.refresh(); layerMenu(l, app, e.clientX, e.clientY); };
     if (l.type === 'audio' && audioOf(l)) {
       const wave = h('canvas', { class: 'wave', width: Math.min(4000, Math.max(1, Math.round(l.dur * z))), height: 30 });
       drawWave(wave, audioOf(l), l.inPoint, l.dur); clip.prepend(wave);
     }
-    const row = h('div', { class: 'row' }, clip);
+    const eye = h('button', { class: `eye${l.hidden ? ' shut' : ''}`, 'data-eye': l.id, 'aria-pressed': String(!!l.hidden), 'aria-label': `${l.hidden ? 'Show' : 'Hide'} ${label}`, title: l.hidden ? 'Show layer' : 'Hide layer',
+      onclick: () => toggleHidden(app, l) });
+    const row = h('div', { class: 'row' }, eye, clip);
     return l.id === state.selected ? [row, ...lanes(l, app)] : [row];
   }));
   drawPlayhead();
@@ -118,6 +125,9 @@ export function drawPlayhead() {
   }
   const head = $('playhead'), x = at - s.scrollLeft;
   head.style.left = `${x}px`; head.hidden = x < -2 || x > s.clientWidth + 2;
+  // keyframes under the red line swell the way they do under a mouse
+  const line = head.getBoundingClientRect(), mid = line.left + line.width / 2;
+  for (const key of $('rows').querySelectorAll('u')) { const r = key.getBoundingClientRect(); key.classList.toggle('under', !head.hidden && Math.abs(r.left + r.width / 2 - mid) < 6); }
   head.dataset.time = `${String(Math.floor(state.time / 60)).padStart(2, '0')}:${(state.time % 60).toFixed(2).padStart(5, '0')}`;
 }
 
@@ -125,16 +135,18 @@ export function drawPlayhead() {
  * What an edge at one of `times` should lock onto. Other clips' edges win over the playhead and markers, so clips
  * butt together with no black frame between them. Returns the shift and the exact time locked to, or null.
  */
-function magnet(times, edges, loose) {
+function magnet(times, edges, loose, reach = 10) {
   for (const targets of [edges, loose]) {
     let best = null;
-    for (const t of times) for (const o of targets) if (Math.abs(o - t) * state.zoom < 10 && (!best || Math.abs(o - t) < Math.abs(best.by))) best = { by: o - t, to: o, from: t };
+    for (const t of times) for (const o of targets) if (Math.abs(o - t) * state.zoom < reach && (!best || Math.abs(o - t) < Math.abs(best.by))) best = { by: o - t, to: o, from: t };
     if (best) return best;
   }
   return null;
 }
 
+let touching = false; // a long touch is a pick-up, not a right click
 function drag(e, l, clip, app) {
+  touching = e.pointerType === 'touch';
   e.preventDefault(); document.activeElement?.blur();
   const mode = e.target.tagName === 'EM' ? e.target.className : 'move';
   const from = { x: e.clientX, start: l.start, dur: l.dur, inPoint: l.inPoint };
@@ -145,9 +157,9 @@ function drag(e, l, clip, app) {
     const group = tracks(l).flatMap(({ p }) => p.keys.filter(k => Math.abs(k.t - at) < 1 / 60).map(key => ({ p, key })));
     return dragKey(e, l, group, e.target, app);
   }
-  let moved = false;
-  // holding still opens the layer menu
-  const hold = mode === 'move' && setTimeout(() => { clip.onpointermove = null; clip.onpointerup = clip.onpointercancel = null; app.refresh(); layerMenu(l, app, e.clientX, e.clientY); }, 550);
+  let moved = false, held = false;
+  // Holding still picks the clip up: drag it from there, or let go without moving for the layer menu.
+  const hold = mode === 'move' && setTimeout(() => { held = true; clip.classList.add('dragging'); navigator.vibrate?.(15); }, 450);
   const info = $('triminfo');
   const readout = () => {
     const time = v => v.toFixed(2);
@@ -172,12 +184,14 @@ function drag(e, l, clip, app) {
   };
   const apply = ev => {
     const px = ev.clientX - from.x + scroller.scrollLeft - scrolled, py = ev.clientY - y;
-    if (!moved) { if (Math.hypot(px, py) < 4) return; moved = true; clearTimeout(hold); app.snapshot(); clip.classList.add('dragging'); }
+    if (!moved) { if (Math.hypot(px, py) < (e.pointerType === 'touch' ? 8 : 4)) return; moved = true; clearTimeout(hold); app.pause(); app.snapshot(); clip.classList.add('dragging'); }
     let d = px / state.zoom;
     // A locked edge takes the target time exactly; only free drags are rounded to the 1/120s grid.
     const longest = timed ? a.duration : 600;
     if (mode === 'move') {
-      const start = from.start + d, hit = magnet([start, start + l.dur], edges, loose);
+      // The red playhead pulls hardest, so a clip is easy to drop exactly on it.
+      const start = from.start + d, hit = magnet([start, start + l.dur], [state.time], [], 14) ?? magnet([start, start + l.dur], edges, loose);
+      clip.classList.toggle('atplayhead', !!hit && hit.to === state.time);
       l.start = Math.max(0, !hit ? snap(start) : hit.from === start ? hit.to : hit.to - l.dur);
       clip.style.transform = Math.abs(py) > 16 ? `translateY(${py}px)` : '';
       for (const m of members) { m.c.start = Math.max(0, m.start + l.start - from.start); const el = $('rows').querySelector(`[data-id="${m.c.id}"]`); if (el) el.style.left = `${m.c.start * state.zoom}px`; }
@@ -205,6 +219,7 @@ function drag(e, l, clip, app) {
       project.layers.splice(project.layers.indexOf(l), 1); project.layers.splice(to, 0, l);
     }
     app.refresh();
+    if (held && !moved && ev.type === 'pointerup') setTimeout(() => layerMenu(l, app, ev.clientX, ev.clientY));
   };
 }
 
@@ -231,7 +246,7 @@ export function bindScrub(app) {
   head.querySelector('b').onpointerdown = scrub(head.querySelector('b'), false, () => app.toggleMarker()); // tapping the knob drops a marker
   // Empty track space: a tap jumps there and deselects, a drag pans the view (fingers pan it natively).
   $('tl').onpointerdown = e => {
-    if (e.button !== 0 || e.target.closest('.clip, .key, .lane, #ruler')) return;
+    if (e.button !== 0 || e.target.closest('.clip, .key, .lane, .eye, #ruler')) return;
     document.activeElement?.blur();
     const from = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft }, mouse = e.pointerType === 'mouse';
     const move = ev => { if (mouse) scroller.scrollLeft = from.left - (ev.clientX - from.x); };

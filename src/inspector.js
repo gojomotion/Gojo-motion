@@ -1,5 +1,5 @@
 // Right-hand (desktop) / bottom (phone) panel for the selected layer.
-import { project, assets, state, TRANSFORM, BLENDS, uid, valueAt, keyIndex, isKeyed, setValue, toggleKey, CURVES, curveName } from './model.js';
+import { project, assets, state, TRANSFORM, BLENDS, uid, valueAt, keyIndex, isKeyed, setValue, toggleKey, CURVES, curveName, bounceOf } from './model.js';
 import { EFFECTS } from './effects.js';
 import { openLibrary } from './library.js';
 import { easeGraph, curveTools } from './graph.js';
@@ -47,7 +47,7 @@ export function drawInspector(root, app) {
     const segment = () => { const keys = obj[def.key].keys, t = localTime(l); let i = 0; while (i < keys.length - 2 && keys[i + 1].t <= t + 0.008) i++; return i; };
     const current = () => obj[def.key].keys[segment()];
     const title = h('div', { class: 'easetitle' });
-    const graph = easeGraph({ begin: () => app.snapshot(), get: () => current().ease, set: v => { current().ease = v; ease.value = curveName(v) ?? 'custom'; app.redraw(); } });
+    const graph = easeGraph({ begin: () => app.snapshot(), get: () => current().ease, set: v => { current().ease = v; ease.value = bounceOf(v) ? 'bounce' : curveName(v) ?? 'custom'; app.redraw(); } });
     const tools = curveTools({ ease: () => current().ease, apply: e => { current().ease = e; app.redraw(); sync(); }, begin: () => app.snapshot(), toast: app.toast });
     
     const flat = h('p', { class: 'warn' }, 'Every keyframe has the same value, so nothing moves yet. Move onto one and change it.');
@@ -67,7 +67,7 @@ export function drawInspector(root, app) {
         title.textContent = `Easing graph: ${def.name}, ${keys[n].t.toFixed(2)}s to ${keys[n + 1].t.toFixed(2)}s`;
         if (stretches.childElementCount !== (keys.length > 2 ? keys.length - 1 : 0)) stretches.replaceChildren(...(keys.length > 2 ? keys.slice(0, -1).map((k, i) => h('button', { onclick: () => { app.pause(); app.seek(l.start + obj[def.key].keys[i].t); sync(); } }, `${i + 1}→${i + 2}`)) : []));
         [...stretches.children].forEach((b, i) => b.classList.toggle('on', i === n));
-        ease.value = (Array.isArray(e) ? curveName(e) : ['linear', 'bounce', 'hold'].includes(e) && e) || 'custom'; graph.draw(); tools.refresh();
+        ease.value = bounceOf(e) ? 'bounce' : (Array.isArray(e) ? curveName(e) : ['linear', 'hold'].includes(e) && e) || 'custom'; graph.draw(); tools.refresh();
         flat.style.display = keys.every(k => k.v === keys[0].v) ? '' : 'none';
       }
     };

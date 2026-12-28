@@ -20,12 +20,33 @@ function bezier([x1, y1, x2, y2]) {
   return t => { let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (axis(x1, x2, m) < t) lo = m; else hi = m; } return axis(y1, y2, (lo + hi) / 2); };
 }
 /** The ready-made curves, matched to the handle positions on Alight Motion's four preset buttons (from a screen recording). */
-export const CURVES = { linear: [0.25, 0.25, 0.75, 0.75], 'ease in': [0.42, 0, 1, 1], 'ease out': [0, 0, 0.58, 1], 'ease in-out': [0.42, 0, 0.58, 1], 'cubic out': [0.33, 1, 0.68, 1] };
+export const CURVES = { linear: [0.25, 0.25, 0.75, 0.75], 'ease in': [0.42, 0, 1, 1], 'ease out': [0, 0, 0.58, 1], 'ease in-out': [0.42, 0, 0.58, 1], 'cubic in': [0.4, 0, 1, 1], 'cubic out': [0, 0, 0.6, 1] };
 export const curveName = e => Object.keys(CURVES).find(n => String(CURVES[n]) === String(e));
 /** Names shown for presets; the stored names stay the same so old projects still open. */
 export const EASE_NAMES = { 'ease in': 'cubic in', 'ease out': 'cubic out', smooth: 'cubic in-out' };
 /** A key's ease is a preset name or a custom [x1, y1, x2, y2]. */
-export const easeFn = e => (Array.isArray(e) ? bezier(e) : EASES[e]);
+export const easeFn = e => (Array.isArray(e) ? bezier(e) : bounceOf(e) ? bounce(bounceOf(e)) : EASES[e] ?? EASES.linear);
+/** A shaped bounce is stored as 'bounce:count:height'; plain 'bounce' is three bounces, each a quarter as high as the last. */
+export function bounceOf(e) {
+  if (e === 'bounce') return { count: 3, height: 0.25 };
+  const [name, count, height] = String(e).split(':');
+  return name === 'bounce' ? { count: +count, height: +height } : null;
+}
+/** Falls to the target, then rebounds `count` times; every rebound keeps `height` of the one before. */
+function bounce({ count, height }) {
+  const hops = Array.from({ length: count }, (_, i) => ({ high: height ** (i + 1), long: 2 * Math.sqrt(height ** (i + 1)) }));
+  const total = 1 + hops.reduce((s, h) => s + h.long, 0);
+  return t => {
+    let at = t * total;
+    if (at < 1) return at * at;
+    at -= 1;
+    for (const h of hops) {
+      if (at < h.long) { const u = at / h.long; return 1 - h.high * 4 * u * (1 - u); }
+      at -= h.long;
+    }
+    return 1;
+  };
+}
 const KEY_EPS = 1 / 60;
 export const isKeyed = p => typeof p === 'object' && p !== null;
 
@@ -85,4 +106,13 @@ export function newLayer(type, extra = {}) {
     props: Object.fromEntries(TRANSFORM.map(p => [p.key, p.def])), effects: [], ...extra };
 }
 export const projectEnd = () => Math.max(0, ...project.layers.map(l => l.start + l.dur));
-export const activeAt = (l, T) => !l.hidden && T >= l.start - 1e-6 && T < l.start + l.dur - 1e-6;
+/** Off with the eye, itself or as part of a hidden group. A hidden layer keeps its place, effects and keyframes. */
+export function isHidden(l) {
+  for (let n = 0; l && n < 8; n++) {
+    if (l.hidden) return true;
+    const id = l.parent;
+    l = project.layers.find(p => p.id === id && p.group);
+  }
+  return false;
+}
+export const activeAt = (l, T) => !isHidden(l) && T >= l.start - 1e-6 && T < l.start + l.dur - 1e-6;

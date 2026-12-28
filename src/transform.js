@@ -1,5 +1,5 @@
 // The Transform panel: Move / Rotate / Size / Skew, each with its own keyframe button and easing graph.
-import { project, valueAt, setValue, toggleKey, keyIndex, isKeyed, TRANSFORM, BEZIERS, EASE_NAMES, CURVES, curveName, easeFn } from './model.js';
+import { project, valueAt, setValue, toggleKey, keyIndex, isKeyed, TRANSFORM, BEZIERS, EASE_NAMES, CURVES, curveName, easeFn, bounceOf } from './model.js';
 import { easeGraph, curveTools } from './graph.js';
 import { snapPosition, hideGuides } from './guides.js';
 import { h } from './inspector.js';
@@ -171,7 +171,7 @@ export function transformPanel(l, app, { syncers, localTime, shakePanel }) {
       const n = segment(), k = times(), e = ease();
       title.textContent = `${k[n].toFixed(2)}–${k[n + 1].toFixed(2)}s`;
       editor.draw(); tools.refresh();
-      curve.textContent = `${Array.isArray(e) ? curveName(e) ?? 'Custom curve' : EASE_NAMES[e] ?? e}. Drag the dots to change it.`;
+      curve.textContent = `${bounceOf(e) ? 'bounce' : Array.isArray(e) ? curveName(e) ?? 'Custom curve' : EASE_NAMES[e] ?? e}. Drag the dots to change it.`;
       const points = Array.isArray(e) ? e : BEZIERS[e];
       numbers.forEach((input, i) => { if (document.activeElement !== input) input.value = points ? points[i] : ''; });
       flat.style.display = tracks().every(p => p.keys.every(key => key.v === p.keys[0].v)) ? '' : 'none';

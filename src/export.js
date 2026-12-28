@@ -2,7 +2,7 @@
 import { Input, BlobSource, ALL_FORMATS, CanvasSink, Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource,
   EncodedVideoPacketSource, EncodedPacket, canEncodeAudio, canEncodeVideo, QUALITY_HIGH } from 'mediabunny';
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
-import { project, assets, activeAt, projectEnd, valueAt, isKeyed } from './model.js';
+import { project, assets, activeAt, isHidden, projectEnd, valueAt, isKeyed } from './model.js';
 import { textSource } from './media.js';
 import { shapeSource } from './shapes.js';
 import { createRenderer } from './renderer.js';
@@ -50,7 +50,7 @@ async function videoFrames(layer, fps, total) {
 }
 
 async function mixAudio(duration) {
-  const layers = project.layers.filter(l => !l.hidden && (isKeyed(l.volume) || l.volume > 0) && assets.get(l.assetId)?.audioBuffer && l.start < duration);
+  const layers = project.layers.filter(l => !isHidden(l) && (isKeyed(l.volume) || l.volume > 0) && assets.get(l.assetId)?.audioBuffer && l.start < duration);
   if (!layers.length) return null;
   const ctx = new OfflineAudioContext(2, Math.ceil(duration * 48000), 48000);
   for (const l of layers) {
@@ -111,7 +111,7 @@ export async function exportVideo({ fps = 60, res = 1080, quality = 'high', hdr 
   }
 
   const feeds = new Map();
-  for (const l of project.layers) if (l.type === 'video' && !l.hidden) feeds.set(l.id, await videoFrames(l, fps, total));
+  for (const l of project.layers) if (l.type === 'video' && !isHidden(l)) feeds.set(l.id, await videoFrames(l, fps, total));
   await output.start();
   try {
     if (audioSource) { await audioSource.add(audio); audioSource.close(); }

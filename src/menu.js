@@ -3,6 +3,8 @@ import { project, state, uid } from './model.js';
 import { h } from './inspector.js';
 import { tr } from './i18n.js';
 import { toCode, fromCode } from './share.js';
+import { childrenOf } from './layers.js';
+import { toggleHidden } from './timeline.js';
 import { qrFor } from './qr.js';
 import { shareLink, linkedCode } from './site.js';
 
@@ -89,9 +91,17 @@ const useCode = (app, l) => {
   box.querySelector('textarea').value = linkedCode(); // opened from a share link
 };
 
+function moveTo(app, l, time) {
+  app.pause(); app.snapshot();
+  const by = time - l.start;
+  for (const x of [l, ...(l.group ? childrenOf(l) : [])]) x.start = Math.max(0, x.start + by);
+  app.refresh();
+}
 export function layerMenu(l, app, x, y) {
   popup([
     [l.name],
+    [l.hidden ? 'Show layer' : 'Hide layer', () => toggleHidden(app, l)],
+    ['Move to playhead', () => moveTo(app, l, state.time)],
     ['Duplicate layer', () => insert(app, copy(l), l)],
     ['Copy layer', () => copyLayer(app, l)],
     clipboard && ['Paste layer at playhead', () => pasteLayer(app, l)],

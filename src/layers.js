@@ -1,5 +1,5 @@
 // The layers panel (multi-select, group) and parenting. A group is a null object its members follow.
-import { project, state, uid, newLayer, valueAt, isKeyed } from './model.js';
+import { project, state, uid, newLayer, valueAt, isKeyed, isHidden } from './model.js';
 import { h } from './inspector.js';
 
 export const childrenOf = l => project.layers.filter(x => x.parent === l.id);
@@ -67,7 +67,7 @@ export function layersPanel(app, redraw) {
   const depth = l => { let n = 0; for (let p = l; p?.parent && n < 4; n++) p = project.layers.find(x => x.id === p.parent); return n; };
   const row = l => {
     let timer, held = false;
-    const el = h('button', { class: `layerrow${picked?.has(l.id) ? ' on' : ''}${l.hidden ? ' off' : ''}`, 'data-layer': l.id, style: `margin-left:${depth(l) * 14}px` },
+    const el = h('button', { class: `layerrow${picked?.has(l.id) ? ' on' : ''}${isHidden(l) ? ' off' : ''}`, 'data-layer': l.id, style: `margin-left:${depth(l) * 14}px` },
       h('b', {}, picked ? (picked.has(l.id) ? '☑' : '☐') : GLYPH[l.type] ?? '▪'), h('span', {}, l.group ? `⊟ ${l.name}` : label(l)));
     const toggle = () => { picked.has(l.id) ? picked.delete(l.id) : picked.add(l.id); redraw(); };
     el.onpointerdown = e => { held = false; if (!picked && e.button === 0) timer = setTimeout(() => { held = true; picked = new Set([l.id]); redraw(); }, 450); };

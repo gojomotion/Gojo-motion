@@ -17,9 +17,10 @@ uniform float uPixel,uSwirl,uSwirlR,uBulge,uBulgeR,uWave,uWaveLen,uWavePhase,uSl
 uniform vec4 uMaskBox;
 uniform float uTurn,uTip,uDepth,uRotX,uRotY;
 uniform int uMap, uMapEdges; uniform vec3 uMapA, uMapB; uniform vec2 uMapCentre; uniform float uMapCenter, uMapInvert;
-uniform float uProgress,uWipeAngle,uWipeFeather,uCube,uCurl,uCurlAngle,uCurlR,uShadow,uShadowFade;
-uniform vec2 uShadowVec;
-uniform int uWipe, uCubeVertical, uCopyBg, uBlend, uShadowDrop;
+uniform float uProgress,uWipeAngle,uWipeFeather,uCube,uBoxShade,uCurl,uCurlAngle,uCurlR,uShadow,uShadowFade;
+uniform vec2 uShadowVec, uFace;
+uniform vec3 uBox, uBoxRot;
+uniform int uWipe, uCopyBg, uBlend, uShadowDrop;
 uniform int uSolo;   // 1: draw the layer alone (for effect passes) instead of onto what is below
 uniform float uGradient, uGradAngle, uGradRadial, uLevels, uFrost, uShadowSoft;
 uniform vec3 uGradA, uGradB, uShadowColor;
@@ -91,15 +92,24 @@ void main(){
   if(uFrost>0.0){ vec2 cell=floor(p/3.0); p+=(vec2(hash(cell.x+cell.y*57.0), hash(cell.x*31.0+cell.y))-0.5)*2.0*uFrost; }
   if(uPixel>1.0) p=(floor(p/uPixel)+0.5)*uPixel;
   float shade=1.0, back=0.0;
-  if(uCube!=0.0){   // a face of a cube turning about the cube's centre, half a layer behind the screen
-    vec2 q=p-uXf[uN/2].xy; if(uCubeVertical==1) q=q.yx;
-    float h=(uCubeVertical==1 ? uSize.y : uSize.x)*uXf[uN/2].z*0.5, sn=sin(uCube), cs=cos(uCube);
-    float D=max(uDepth, h*2.5), den=q.x*sn-D*cs;
-    if(abs(den)<1.0) seen=0.0; else {
-      float u=(D*h*sn-q.x*(D+h-h*cs))/den, z=h*cs-u*sn-h;
-      q=vec2(u, q.y*(D-z)/D); if(abs(u)>h) seen=0.0;
+  if(uCube!=0.0){   // a solid box, the layer on every face, its front starting flush with the screen
+    float w=uXf[uN/2].w, cw=cos(w), sw=sin(w); vec2 q=p-uXf[uN/2].xy; q=vec2(cw*q.x+sw*q.y, cw*q.y-sw*q.x);
+    vec3 E=max(uBox, vec3(1.0)); float D=max(uDepth, max(E.x,max(E.y,E.z))*3.0);
+    vec3 cr=cos(uBoxRot), sr=sin(uBoxRot);
+    mat3 rx=mat3(1,0,0, 0,cr.x,sr.x, 0,-sr.x,cr.x), ry=mat3(cr.y,0,sr.y, 0,1,0, -sr.y,0,cr.y), rz=mat3(cr.z,sr.z,0, -sr.z,cr.z,0, 0,0,1);
+    mat3 R=rz*ry*rx, back3=transpose(R);
+    vec3 o3=back3*vec3(0.0,0.0,-D-E.z), d3=back3*vec3(q,D);
+    d3=mix(d3, vec3(1e-5), vec3(lessThan(abs(d3), vec3(1e-5))));
+    vec3 t1=(-E-o3)/d3, t2=(E-o3)/d3, lo=min(t1,t2), hi=max(t1,t2);
+    float near=max(lo.x,max(lo.y,lo.z)), far=min(hi.x,min(hi.y,hi.z));
+    if(near>far || far<0.0) seen=0.0; else {
+      vec3 h=(o3+d3*near)/E, n=vec3(0.0); vec2 f;
+      if(near==lo.z){ n.z=-sign(d3.z); f=vec2(n.z<0.0 ? h.x : -h.x, h.y); }
+      else if(near==lo.x){ n.x=-sign(d3.x); f=vec2(n.x>0.0 ? h.z : -h.z, h.y); }
+      else { n.y=-sign(d3.y); f=vec2(h.x, n.y<0.0 ? -h.z : h.z); }
+      f*=uFace; p=uXf[uN/2].xy+vec2(cw*f.x-sw*f.y, sw*f.x+cw*f.y);
+      shade=mix(1.0, 0.4+0.6*max(0.0,-(R*n).z), uBoxShade);
     }
-    if(uCubeVertical==1) q=q.yx; p=q+uXf[uN/2].xy; shade=0.45+0.55*cs;
   }
   if(uCurl>0.0){   // the page rolls over a cylinder of radius R; its back lies on top of what is left
     vec2 d=vec2(cos(uCurlAngle), sin(uCurlAngle)), q=p-uXf[uN/2].xy;
@@ -238,7 +248,7 @@ export function createRenderer(canvas) {
     const at = key => valueAt(pr[key], t), rad = key => (at(key) * Math.PI) / 180;
     const s = { x: valueAt(pr.x, t), y: valueAt(pr.y, t), scale: (valueAt(pr.scale, t) / 100) * (1800 / Math.max(200, 1800 - at('z'))),
       wide: at('wide') / 100, tall: at('tall') / 100, rotX: rad('rotationX'), rotY: rad('rotationY'), skewX: Math.tan(rad('skewX')), skewY: Math.tan(rad('skewY')), pivotX: at('pivotX'), pivotY: at('pivotY'), rot: (valueAt(pr.rotation, t) * Math.PI) / 180,
-      opacity: valueAt(pr.opacity, t) / 100, shutter: 0, map: 0, mapEdges: 1, mapA: [0, 0, 0], mapB: [0, 0, 0], mapCenter: 0, mapInvert: 0, centerX: 0, centerY: 0, rgbX: 0, rgbY: 0, blur: 0, glow: 0, glowRadius: 0, threshold: 0, flash: 0, bright: 1, contrast: 1, sat: 1, hue: 0, sharpen: 0, vignette: 0, invert: 0, glitch: 0, glitchSeed: 0, tiles: 0, tileMirror: 1, dispX: 0, dispY: 0, polarAngle: 0, polarInset: 0, copyBg: 0, crop: [0, 0, 0, 0], ratio: 0, gradient: 0, gradA: [0, 0, 0], gradB: [1, 1, 1], gradAngle: 0, gradRadial: 0, levels: 0, frost: 0, shadowSoft: 0, shadowDrop: 0, shadowColor: [0, 0, 0], wipe: 0, progress: 1, wipeAngle: 0, wipeFeather: 0, wipeDir: 0, wipeCount: 1, cube: 0, cubeVertical: 0, curl: 0, curlAngle: 0, curlRadius: 100, shadow: 0, shadowX: 0, shadowY: 0, shadowFade: 0, lens: 0, ripple: 0, rippleLength: 180, ripplePhase: 0, mask: 0, maskX: 0, maskY: 0, maskW: 0, maskH: 0, feather: 0, maskInvert: 0, pixel: 0, swirl: 0, swirlR: 1, bulge: 0, bulgeR: 1, wave: 0, waveLength: 300, wavePhase: 0, slices: 0, sliceSpin: 0, mirrorSide: 0, turn: 0, tip: 0, depth: 1800 };
+      opacity: valueAt(pr.opacity, t) / 100, shutter: 0, map: 0, mapEdges: 1, mapA: [0, 0, 0], mapB: [0, 0, 0], mapCenter: 0, mapInvert: 0, centerX: 0, centerY: 0, rgbX: 0, rgbY: 0, blur: 0, glow: 0, glowRadius: 0, threshold: 0, flash: 0, bright: 1, contrast: 1, sat: 1, hue: 0, sharpen: 0, vignette: 0, invert: 0, glitch: 0, glitchSeed: 0, tiles: 0, tileMirror: 1, dispX: 0, dispY: 0, polarAngle: 0, polarInset: 0, copyBg: 0, crop: [0, 0, 0, 0], ratio: 0, gradient: 0, gradA: [0, 0, 0], gradB: [1, 1, 1], gradAngle: 0, gradRadial: 0, levels: 0, frost: 0, shadowSoft: 0, shadowDrop: 0, shadowColor: [0, 0, 0], wipe: 0, progress: 1, wipeAngle: 0, wipeFeather: 0, wipeDir: 0, wipeCount: 1, cube: 0, cubeVertical: 0, box: null, curl: 0, curlAngle: 0, curlRadius: 100, shadow: 0, shadowX: 0, shadowY: 0, shadowFade: 0, lens: 0, ripple: 0, rippleLength: 180, ripplePhase: 0, mask: 0, maskX: 0, maskY: 0, maskW: 0, maskH: 0, feather: 0, maskInvert: 0, pixel: 0, swirl: 0, swirlR: 1, bulge: 0, bulgeR: 1, wave: 0, waveLength: 300, wavePhase: 0, slices: 0, sliceSpin: 0, mirrorSide: 0, turn: 0, tip: 0, depth: 1800 };
     s.filters = [];
     for (const fx of layer.effects) {
       if (!fx.on) continue;
@@ -267,7 +277,7 @@ export function createRenderer(canvas) {
     gl.uniform1i(U.uSolo, 0); gl.uniform1i(U.uN, 1); gl.uniform4f(U['uXf[0]'], 0, 0, 1, 0);
     gl.uniform1i(U.uFlip, 1); gl.uniform2f(U.uSize, W, H); gl.uniform2f(U.uStretch, 1, 1); gl.uniform2f(U.uSkew, 0, 0); gl.uniform2f(U.uPivot, 0, 0);
     gl.uniform1i(U.uMap, 0);
-    for (const n of ['uMirror', 'uMask', 'uMirrorSide', 'uShadowDrop', 'uCopyBg', 'uWipe', 'uCubeVertical']) gl.uniform1i(U[n], 0);
+    for (const n of ['uMirror', 'uMask', 'uMirrorSide', 'uShadowDrop', 'uCopyBg', 'uWipe']) gl.uniform1i(U[n], 0);
     for (const n of ['uRotX', 'uRotY', 'uBlur', 'uGlow', 'uFlash', 'uHue', 'uSharp', 'uVig', 'uInvert', 'uTurn', 'uTip', 'uPixel', 'uSwirl', 'uBulge', 'uWave', 'uSlices', 'uTiles', 'uLens', 'uRipple', 'uGlitch', 'uGradient', 'uLevels', 'uFrost', 'uRatio', 'uCube', 'uCurl', 'uShadow', 'uDispBelow', 'uPolarAngle', 'uPolarInset']) gl.uniform1f(U[n], 0);
     for (const n of ['uBright', 'uContrast', 'uSat']) gl.uniform1f(U[n], 1);
     gl.uniform2f(U.uRgb, 0, 0); gl.uniform2f(U.uDisp, 0, 0); gl.uniform4f(U.uCrop, 0, 0, 0, 0);
@@ -325,7 +335,7 @@ export function createRenderer(canvas) {
       }
       gl.uniform4fv(U['uXf[0]'], xf);
       gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uBase, 1); gl.uniform1i(U.uN, n);
-      gl.uniform1i(U.uMirror, layer.edge === 'mirror' && !barred && !look.turn && !look.tip && !look.rotX && !look.rotY && !look.cube && !look.curl && !look.shadow ? 1 : 0); gl.uniform1i(U.uTileMirror, look.tileMirror); gl.uniform1i(U.uMask, look.mask); gl.uniform1i(U.uMirrorSide, look.mirrorSide);
+      gl.uniform1i(U.uMirror, layer.edge === 'mirror' && !barred && !look.turn && !look.tip && !look.rotX && !look.rotY && !look.cube && !look.box && !look.curl && !look.shadow ? 1 : 0); gl.uniform1i(U.uTileMirror, look.tileMirror); gl.uniform1i(U.uMask, look.mask); gl.uniform1i(U.uMirrorSide, look.mirrorSide);
       const dir = look.mask === 3 ? 1 : scale; // a split mask stores a direction, not a size
       gl.uniform4f(U.uMaskBox, look.maskX * scale, look.maskY * scale, look.maskW * dir, look.maskH * dir); gl.uniform1i(U.uFlip, adjust ? 1 : 0);
       gl.uniform2f(U.uStretch, Math.max(0.01, now.wide), Math.max(0.01, now.tall)); gl.uniform2f(U.uSkew, now.skewX, now.skewY); gl.uniform2f(U.uPivot, now.pivotX * scale, now.pivotY * scale);
@@ -334,8 +344,13 @@ export function createRenderer(canvas) {
       for (const [name, v] of Object.entries({ uGradient: look.gradient, uGradAngle: look.gradAngle, uGradRadial: look.gradRadial, uLevels: look.levels, uFrost: look.frost * scale, uShadowSoft: look.shadowSoft * scale })) gl.uniform1f(U[name], v);
       gl.uniform1i(U.uCopyBg, look.copyBg); gl.uniform4f(U.uPlace, now.x * scale, now.y * scale, Math.max(0.01, now.scale), now.rot);
       gl.uniform1f(U.uWipeDir, look.wipeDir); gl.uniform1f(U.uWipeCount, look.wipeCount); gl.uniform1f(U.uPolarAngle, look.polarAngle); gl.uniform1f(U.uPolarInset, look.polarInset * scale);
-      gl.uniform1i(U.uWipe, look.wipe); gl.uniform1i(U.uCubeVertical, look.cubeVertical); gl.uniform2f(U.uShadowVec, look.shadowX * scale, look.shadowY * scale);
-      for (const [name, v] of Object.entries({ uProgress: look.progress, uWipeAngle: look.wipeAngle, uWipeFeather: look.wipe === 1 ? look.wipeFeather * scale : look.wipeFeather, uCube: look.cube, uCurl: look.curl, uCurlAngle: look.curlAngle, uCurlR: look.curlRadius * scale, uShadow: look.shadow, uShadowFade: look.shadowFade })) gl.uniform1f(U[name], v);
+      gl.uniform1i(U.uWipe, look.wipe); gl.uniform2f(U.uShadowVec, look.shadowX * scale, look.shadowY * scale);
+      for (const [name, v] of Object.entries({ uProgress: look.progress, uWipeAngle: look.wipeAngle, uWipeFeather: look.wipe === 1 ? look.wipeFeather * scale : look.wipeFeather, uCurl: look.curl, uCurlAngle: look.curlAngle, uCurlR: look.curlRadius * scale, uShadow: look.shadow, uShadowFade: look.shadowFade })) gl.uniform1f(U[name], v);
+      // the box behind 3D Cube Flip (a quarter turn of a box as deep as the layer is wide) and Cube
+      const face = [(size[0] * now.scale * now.wide) / 2, (size[1] * now.scale * now.tall) / 2], box = look.box, turned = look.cube !== 0;
+      gl.uniform1f(U.uCube, box || turned ? 1 : 0); gl.uniform2f(U.uFace, ...face);
+      if (box) { gl.uniform3f(U.uBox, ...box.size.map(k => k * face[1] * box.scale)); gl.uniform3f(U.uBoxRot, ...box.turn); gl.uniform1f(U.uBoxShade, box.shade); }
+      else if (turned) { gl.uniform3f(U.uBox, ...face, face[look.cubeVertical ? 1 : 0]); gl.uniform3f(U.uBoxRot, look.cubeVertical ? look.cube : 0, look.cubeVertical ? 0 : look.cube, 0); gl.uniform1f(U.uBoxShade, 1); }
       gl.uniform2f(U.uDisp, look.dispX * scale, look.dispY * scale); gl.uniform1i(U.uMap, look.map); gl.uniform1i(U.uMapEdges, look.mapEdges); gl.uniform3fv(U.uMapA, look.mapA); gl.uniform3fv(U.uMapB, look.mapB);
       gl.uniform2f(U.uMapCentre, look.centerX * scale, look.centerY * scale); gl.uniform1f(U.uMapCenter, look.mapCenter); gl.uniform1f(U.uMapInvert, look.mapInvert);
       gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uSize, size[0], size[1]); gl.uniform2f(U.uRgb, look.rgbX * scale, look.rgbY * scale);

@@ -43,7 +43,7 @@ function loop(now) {
 }
 
 const demo = (type) => DEMO[type] ?? [[type, {}]];
-const COVERS = { Color: 'invert', 'Mask & Key': 'circleMask', '3D': 'cubeFlip', 'Move/Transform': 'swirl', Distort: 'kaleidoscope', Drawing: 'findEdges', Blur: 'blur', Opacity: 'noiseDissolve' };
+const COVERS = { Shake: 'oscillate', Color: 'invert', 'Mask & Key': 'circleMask', '3D': 'cubeFlip', 'Move/Transform': 'swirl', Distort: 'kaleidoscope', Drawing: 'findEdges', Blur: 'blur', Opacity: 'noiseDissolve' };
 const one = type => ({ name: EFFECTS[type].name, list: demo(type), type });
 /** A folder is a name plus either effects or more folders. */
 const folderOf = (name, keys) => ({ name, items: keys.map(one) });

@@ -1,5 +1,5 @@
 // Easing graph for one keyframe: the curve from this keyframe to the next, with two draggable bezier handles.
-import { BEZIERS, easeFn } from './model.js';
+import { BEZIERS, easeFn, bounceOf } from './model.js';
 import { h } from './inspector.js';
 
 let copied = null;
@@ -37,6 +37,13 @@ export function easeGraph({ get, set, begin, at }) {
   const points = () => { const e = get(); return Array.isArray(e) ? e : BEZIERS[e] ?? [1 / 3, 1 / 3, 2 / 3, 2 / 3]; };
   const dot = (x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+  const RAIL = Y(0) + 24, MOST = 8;
+  const railX = n => X((n - 1) / (MOST - 1));
+  const peak = ({ count, height }) => { // the top of the first rebound
+    let total = 1;
+    for (let i = 1; i <= count; i++) total += 2 * Math.sqrt(height ** i);
+    return [X((1 + Math.sqrt(height)) / total), Y(1 - height)];
+  };
   function draw() {
     g.clearRect(0, 0, SIZE, SIZE);
     g.fillStyle = '#2b3138'; g.fillRect(0, 0, SIZE, SIZE);
@@ -46,17 +53,38 @@ export function easeGraph({ get, set, begin, at }) {
     g.setLineDash([]);
     const [a, b, c, d] = points(), f = easeFn(get());
     g.strokeStyle = '#21e6a3'; g.lineWidth = 3; g.beginPath();
-    for (let i = 0; i <= 100; i++) g.lineTo(X(i / 100), Y(i === 100 ? 1 : f(i / 100)));
+    for (let i = 0; i <= 300; i++) g.lineTo(X(i / 300), Y(i === 300 ? 1 : f(i / 300)));
     g.stroke();
     g.strokeStyle = '#fff'; g.lineWidth = 3;
     if (Array.isArray(get()) || BEZIERS[get()]) for (const [px, py, from] of [[a, b, [0, 0]], [c, d, [1, 1]]]) { line(X(from[0]), Y(from[1]), X(px), Y(py)); dot(X(px), Y(py), 9, '#fff'); }
     dot(X(0), Y(0), 5, '#21e6a3'); dot(X(1), Y(1), 5, '#21e6a3');
-    g.fillStyle = '#9aa5b1'; g.font = '600 10px system-ui'; g.textAlign = 'center'; g.fillText('CUBIC BEZIER EASING', SIZE / 2, SIZE - 8);
+    const shaped = bounceOf(get());
+    if (shaped) { // one dot on the first rebound (how high), one on the rail below (how many)
+      const [x, y] = peak(shaped);
+      g.strokeStyle = '#59636d'; g.lineWidth = 3; line(X(0), RAIL, X(1), RAIL);
+      dot(x, y, 10, '#fff'); dot(railX(shaped.count), RAIL, 10, '#fff');
+    }
+    g.fillStyle = '#9aa5b1'; g.font = '600 10px system-ui'; g.textAlign = 'center';
+    g.fillText(shaped ? `${shaped.count} BOUNCE${shaped.count === 1 ? '' : 'S'}: DRAG THE DOTS` : 'CUBIC BEZIER EASING', SIZE / 2, SIZE - 8);
   }
   canvas.onpointerdown = e => {
     e.preventDefault();
     const at = ev => { const r = canvas.getBoundingClientRect(); return [((ev.clientX - r.left) / r.width) * SIZE, ((ev.clientY - r.top) / r.height) * SIZE]; };
-    const p = [...points()], [mx, my] = at(e);
+    const [mx, my] = at(e), b = bounceOf(get());
+    if (b) {
+      const counting = my > Y(0) + 8;
+      const move = ev => {
+        const [x, y] = at(ev);
+        if (counting) b.count = Math.round(Math.min(1, Math.max(0, (x - 10) / (SIZE - 20))) * (MOST - 1)) + 1;
+        else b.height = Math.round(Math.min(0.8, Math.max(0.05, (y - PAD) / (SIZE - 2 * PAD))) * 100) / 100;
+        set(`bounce:${b.count}:${b.height}`); draw();
+      };
+      begin(); canvas.setPointerCapture(e.pointerId); move(e);
+      canvas.onpointermove = move;
+      canvas.onpointerup = canvas.onpointercancel = () => (canvas.onpointermove = null);
+      return;
+    }
+    const p = [...points()];
     const handle = Math.hypot(mx - X(p[0]), my - Y(p[1])) < Math.hypot(mx - X(p[2]), my - Y(p[3])) ? 0 : 2;
     const free = overshoots(p); // handles leave the box only while overshoot is on
     begin(); canvas.setPointerCapture(e.pointerId);
