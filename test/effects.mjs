@@ -14,7 +14,7 @@ const pixels = () => page.evaluate(() => { const c = document.createElement('can
 const diff = (a, b) => Math.round(a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length);
 const plain = await pixels();
 const add = async name => {
-  await page.evaluate(() => { window.gojo.project.layers[0].effects = []; window.gojo.app.refresh(); if (!document.querySelector('.sectionbar')) document.querySelector('[data-tool=effects]').click(); });
+  await page.evaluate(() => { window.gojo.project.layers[0].effects = []; window.gojo.app.refresh(); document.querySelector('[data-tool=effects]')?.click(); });
   await wait(300);
   await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent === '+ Add effect').click());
   await page.$eval('#library input[type=search]', (i, n) => { i.value = n; i.oninput({ target: i }); }, name); await wait(300);
@@ -36,10 +36,10 @@ const p = await pixels(); console.log('corner is filled at 40% size:', p[0] + p[
 await add('Gradient'); await add('Posterize'); await add('Drop Shadow'); await add('Glass'); await add('Crop');
 await page.select('select[aria-label=Ratio]', '1'); await wait(600); console.log('1:1 ratio crop: change', diff(plain, await pixels()));
 await add('Simple Crop');
-await page.evaluate(() => { const x = window.gojo, l = x.project.layers[0]; l.effects = []; x.project.layers.push({ ...structuredClone(l), id: 'b', type: 'shape', shape: 'circle', color: '#808080', w: 700, h: 700, outline: 0, assetId: undefined, effects: [] }); x.state.selected = 'b'; x.app.refresh(); document.querySelector('[data-bar=back]')?.click(); document.querySelector('[data-tool=blend]').click(); }); await wait(700);
+await page.evaluate(() => { const x = window.gojo, l = x.project.layers[0]; l.effects = []; x.project.layers.push({ ...structuredClone(l), id: 'b', type: 'shape', shape: 'circle', color: '#808080', w: 700, h: 700, outline: 0, assetId: undefined, effects: [] }); x.state.selected = 'b'; x.app.refresh(); document.querySelector('[data-tool=blend]').click(); }); await wait(700);
 let last = await pixels();
 for (const mode of ['Multiply', 'Screen', 'Overlay', 'Difference', 'Mask', 'Exclude']) { await page.click(`[data-blend="${mode}"]`); await wait(500); const now = await pixels(); console.log(`blend ${mode}: change from previous ${diff(last, now)}`); last = now; }
-await page.evaluate(() => { const x = window.gojo; x.project.layers.splice(1); x.project.layers[0].effects = [{ id: 't', type: 'tiles', on: true, params: { count: 3, mirror: 1 } }]; x.state.selected = x.project.layers[0].id; x.app.refresh(); document.querySelector('[data-bar=back]')?.click(); document.querySelector('[data-tool=effects]').click(); }); await wait(500);
+await page.evaluate(() => { const x = window.gojo; x.project.layers.splice(1); x.project.layers[0].effects = [{ id: 't', type: 'tiles', on: true, params: { count: 3, mirror: 1 } }]; x.state.selected = x.project.layers[0].id; x.app.refresh(); document.querySelector('[data-tool=effects]').click(); }); await wait(500);
 const tap = t => page.evaluate(t => [...document.querySelectorAll('button')].find(b => b.textContent === t).click(), t);
 await tap('Copy effects'); await wait(300); await tap('Paste effects'); await wait(300);
 console.log('copy + paste effects:', await page.evaluate(() => window.gojo.project.layers[0].effects.map(f => f.type)));
