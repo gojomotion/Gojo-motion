@@ -320,5 +320,18 @@
   "Picture": "画像",
   "New timeline colors": "タイムラインの新しい配色",
   "Beat markers pop and the playhead turns red on the beat": "ビートの上でマーカーが大きくなり、再生ヘッドが赤くなります",
-  "A mini game to play while you export": "書き出し中に遊べるミニゲーム"
+  "A mini game to play while you export": "書き出し中に遊べるミニゲーム",
+  "Settings": "設定",
+  "Dark mode": "ダークモード",
+  "Light mode": "ライトモード",
+  "New version available": "新しいバージョンがあります",
+  "Reload": "再読み込み",
+  "Close the app and open it again to get it, or download the installer. Your projects stay.": "アプリを閉じて開き直すと反映されます。インストーラーをダウンロードすることもできます。プロジェクトは残ります。",
+  "True blue look with square corners and a blue glow": "青を基調にした角ばったデザインと青い光",
+  "Light mode under Settings on the home screen": "ホーム画面の「設定」にライトモードを追加",
+  "The app tells you when a new version is out": "新しいバージョンが出るとアプリがお知らせします",
+  "Fit to composition": "コンポジションに合わせる",
+  "Fill composition area": "コンポジション全体を埋める",
+  "Stretch to composition area": "コンポジションに引き伸ばす",
+  "Shapes can fit, fill or stretch to the composition": "図形をコンポジションに合わせる・埋める・引き伸ばすことができます"
 }

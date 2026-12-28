@@ -152,7 +152,7 @@ export function transformPanel(l, app, { syncers, localTime, shakePanel }) {
     const title = h('small', {}), curve = h('p', { class: 'curve' }), flat = h('p', { class: 'warn' }, 'Both keyframes are identical, so nothing moves yet.');
     const icon = e => {
       const c = h('canvas', { width: 26, height: 26 }), g = c.getContext('2d'), f = easeFn(e);
-      g.strokeStyle = '#21e6a3'; g.lineWidth = 2; g.beginPath();
+      g.strokeStyle = '#2f8fff'; g.lineWidth = 2; g.beginPath();
       for (let i = 0; i <= 26; i++) g.lineTo(2 + (i / 26) * 22, 20 - (i === 26 ? 1 : f(i / 26)) * 14);
       g.stroke(); return c;
     };

@@ -2,7 +2,7 @@
 import { h } from './inspector.js';
 
 /** The version name people see. package.json keeps a numeric version for update checks. */
-export const RELEASE = 'Gojo Motion B2.9 (public beta)';
+export const RELEASE = 'Gojo Motion B2.10 (public beta)';
 export const RELEASES = 'https://github.com/gojomotion/Gojo-motion/releases/latest/download/';
 export const SITE = 'https://gojomotion.github.io/Gojo-motion/';
 
@@ -12,9 +12,10 @@ export const linkedCode = () => /^#c=(GOJO1:.+)$/.exec(decodeURIComponent(locati
 
 /** Shown once after updating to this build. Rewrite for every release. */
 const WHATS_NEW = [
-  'New timeline colors',
-  'Beat markers pop and the playhead turns red on the beat',
-  'A mini game to play while you export',
+  'True blue look with square corners and a blue glow',
+  'Light mode under Settings on the home screen',
+  'The app tells you when a new version is out',
+  'Shapes can fit, fill or stretch to the composition',
 ];
 
 const LAST = 'gojo-motion-version', SNOOZE = 'gojo-motion-update-later', DAY = 24 * 3600e3;
@@ -59,19 +60,38 @@ export async function onOpen() {
   const last = get(LAST), returning = last ? newer(__VERSION__, last) : hadApp;
   set(LAST, __VERSION__);
   if (returning) popup('What\'s new', h('ul', {}, WHATS_NEW.map(line => h('li', {}, line))), [['Got it', null, true]]);
-  if (window.GOJO_HOT || window.GojoHot) return; // the app fetches new versions itself
-  if (Date.now() - Number(get(SNOOZE) ?? 0) < DAY) return;
-  try { // offline or unpublished just means no popup
+  // every build asks on every launch, the apps that update their own screens too: nobody stays behind without being told
+  try { // offline or unpublished just means no notice
     const { version } = await (await fetch(`${SITE}version.json`, { cache: 'no-store' })).json();
     if (typeof version !== 'string' || !/^[\d.]+$/.test(version) || !newer(version, __VERSION__)) return;
+    latest = version;
+    updateNotice();
+    if (Date.now() - Number(get(SNOOZE) ?? 0) < DAY) return; // the line on the home screen stays
     const later = () => set(SNOOZE, String(Date.now()));
-    popup('New update available', h('p', { class: 'hint' }, 'Your projects stay.'), [
-      ['Download', () => {
-        // the installed Windows app registered a link that downloads the installer and runs it
-        if (location.protocol === 'file:' && /Windows/.test(navigator.userAgent)) { location.href = 'gojomotion-update:'; setTimeout(updating); }
-        else window.open(download(), '_blank', 'noopener');
-      }, true],
+    popup('New version available', h('div', {}, h('p', { translate: 'no' }, label(version)),
+      h('p', { class: 'hint' }, window.GOJO_HOT || window.GojoHot ? 'Close the app and open it again to get it, or download the installer. Your projects stay.' : 'Your projects stay.')), [
+      [online() ? 'Reload' : 'Download', update, true],
       ['Download later', later],
     ], later);
-  } catch { /* no popup */ }
+  } catch { /* no notice */ }
+}
+
+let latest = '';
+const label = v => `Gojo Motion B${v.replace(/\.0$/, '')}`;
+/** The hosted web app gets a new version by reloading; everything installed downloads a file. */
+const online = () => location.href.startsWith(SITE);
+function update() {
+  if (online()) location.reload();
+  // the installed Windows app registered a link that downloads the installer and runs it
+  else if (location.protocol === 'file:' && /Windows/.test(navigator.userAgent)) { location.href = 'gojomotion-update:'; setTimeout(updating); }
+  else window.open(download(), '_blank', 'noopener');
+}
+
+/** A line on the home screen for as long as this build is old. */
+export function updateNotice() {
+  const at = document.querySelector('#home .release');
+  if (!latest || !at || document.querySelector('#home .outdated')) return;
+  at.after(h('p', { class: 'outdated', role: 'status' }, h('span', {}, 'New version available'), h('b', { translate: 'no' }, label(latest)),
+    h('button', { class: 'primary', onclick: update }, online() ? 'Reload' : 'Download'),
+    online() ? '' : h('a', { href: download(), target: '_blank', rel: 'noopener', translate: 'no' }, download())));
 }

@@ -27,7 +27,7 @@ function card(name, list, onPick) {
 const DEMO = { motionBlur: [['oscillate', { magnitude: 160, frequency: 1.5 }], ['motionBlur', { tune: 3 }]], flash: [['flash', { every: 1 }]],
   zoomPulse: [['zoomPulse', { every: 1, amount: 35 }]], blur: [['blur', { strength: 0.6 }]],
   // Shadows need room around the picture and a colour that shows on the dark card.
-  longShadow: [['longShadow', { color: '#5b8cff', length: 320 }]], dropShadow: [['dropShadow', { color: '#5b8cff', opacity: 100, distance: 90 }]] };
+  longShadow: [['longShadow', { color: '#2f8fff', length: 320 }]], dropShadow: [['dropShadow', { color: '#2f8fff', opacity: 100, distance: 90 }]] };
 
 function loop(now) {
   cards = cards.filter(c => c.canvas.isConnected);

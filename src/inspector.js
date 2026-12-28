@@ -204,9 +204,9 @@ export function drawInspector(root, app) {
     for (const d of TRANSFORM) if (['x', 'y', 'scale', 'wide', 'tall', 'pivotX', 'pivotY'].includes(d.key) && !isKeyed(l.props[d.key])) l.props[d.key] = d.def;
     app.refresh();
   };
-  const fits = () => h('div', { class: 'cuts fits' }, [['contain', 'Fit to canvas'], ['cover', 'Fill canvas'], ['stretch', 'Stretch to canvas']].map(([v, label]) =>
+  const fits = () => h('div', { class: 'cuts fits' }, [['contain', 'Fit to composition'], ['cover', 'Fill composition area'], ['stretch', 'Stretch to composition area']].map(([v, label]) =>
     h('button', { 'data-fit': v, class: l.fit === v ? 'on' : '', onclick: () => compose(v) }, label)));
-  if (framed && section === 'transform') root.append(fits());
+  if ((framed || l.type === 'shape') && section === 'transform') root.append(fits());
   if (!section && l.group) root.append(h('button', { class: 'wide', 'data-sel': 'ungroup', onclick: () => { app.snapshot(); childrenOf(l).forEach(c => setParent(c, null)); project.layers.splice(project.layers.indexOf(l), 1); state.selected = null; app.refresh(); } }, `Ungroup (${childrenOf(l).length} layers)`));
   if (section === 'transform') root.append(transformPanel(l, app, { syncers, localTime, shakePanel }));
 

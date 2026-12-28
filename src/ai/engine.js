@@ -70,8 +70,11 @@ export async function probe(file) {
 /** An MP4 writer that carries the source's sound over untouched. */
 async function writer(src, canvas, fps) {
   const { width, height } = canvas, output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
-  const opts = { codec: 'avc', bitrate: Math.round(Math.min(100e6, width * height * 60 * 0.16 * Math.sqrt(Math.max(30, fps) / 60))), keyFrameInterval: 2 };
+  // as rich as a video export, and never under half as much again as what came in
+  const came = (await src.track.computePacketStats(120)).averageBitrate || 0;
+  const opts = { codec: 'avc', bitrate: Math.round(Math.min(200e6, Math.max(width * height * 60 * 0.6 * Math.sqrt(Math.max(30, fps) / 60), 1.5 * came))), keyFrameInterval: 2 };
   if (width * height * fps > 1920 * 1080 * 30) opts.fullCodecString = width * height * fps > 4096 * 2304 * 60 ? 'avc1.64003c' : 'avc1.640034';
+  for (let k = 0; k < 2 && !(await canEncodeVideo('avc', opts)); k++) opts.bitrate = Math.round(opts.bitrate / 2); // a weaker encoder gets a smaller ask
   if (!(await canEncodeVideo('avc', opts))) throw new Error(`This device cannot encode ${width}x${height} at ${Math.round(fps)} fps. Pick a smaller size or a lower frame rate.`);
   const video = new CanvasSource(canvas, opts);
   output.addVideoTrack(video);

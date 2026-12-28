@@ -56,12 +56,12 @@ export function easeGraph({ get, set, begin, at }) {
     const now = at?.(); if (now !== undefined) { g.strokeStyle = '#fff'; line(X(now), Y(1), X(now), Y(0)); } // where the playhead is
     g.setLineDash([]);
     const [a, b, c, d] = points(), f = easeFn(get());
-    g.strokeStyle = '#21e6a3'; g.lineWidth = 3; g.beginPath();
+    g.strokeStyle = '#2f8fff'; g.lineWidth = 3; g.beginPath();
     for (let i = 0; i <= 300; i++) g.lineTo(X(i / 300), Y(i === 300 ? 1 : f(i / 300)));
     g.stroke();
     g.strokeStyle = '#fff'; g.lineWidth = 3;
     if (Array.isArray(get()) || BEZIERS[get()]) for (const [px, py, from] of [[a, b, [0, 0]], [c, d, [1, 1]]]) { line(X(from[0]), Y(from[1]), X(px), Y(py)); dot(X(px), Y(py), 9, '#fff'); }
-    dot(X(0), Y(0), 5, '#21e6a3'); dot(X(1), Y(1), 5, '#21e6a3');
+    dot(X(0), Y(0), 5, '#2f8fff'); dot(X(1), Y(1), 5, '#2f8fff');
     const shaped = bounceOf(get());
     if (shaped) { // one dot on the first rebound (how high), one on the rail below (how many)
       const [x, y] = peak(shaped);

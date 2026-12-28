@@ -317,5 +317,18 @@
   "Picture": "Imagem",
   "New timeline colors": "Novas cores na linha do tempo",
   "Beat markers pop and the playhead turns red on the beat": "Os marcadores saltam e o cursor fica vermelho na batida",
-  "A mini game to play while you export": "Um minijogo enquanto você exporta"
+  "A mini game to play while you export": "Um minijogo enquanto você exporta",
+  "Settings": "Configurações",
+  "Dark mode": "Modo escuro",
+  "Light mode": "Modo claro",
+  "New version available": "Nova versão disponível",
+  "Reload": "Recarregar",
+  "Close the app and open it again to get it, or download the installer. Your projects stay.": "Feche o app e abra de novo para recebê-la, ou baixe o instalador. Seus projetos continuam.",
+  "True blue look with square corners and a blue glow": "Visual azul com cantos retos e brilho azul",
+  "Light mode under Settings on the home screen": "Modo claro em Configurações, na tela inicial",
+  "The app tells you when a new version is out": "O app avisa quando há uma versão nova",
+  "Fit to composition": "Ajustar à composição",
+  "Fill composition area": "Preencher a área da composição",
+  "Stretch to composition area": "Esticar até a área da composição",
+  "Shapes can fit, fill or stretch to the composition": "Formas podem ajustar, preencher ou esticar na composição"
 }

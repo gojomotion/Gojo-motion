@@ -53,7 +53,7 @@ jobs:
           for f in GojoMotion-Setup.exe GojoMotion.ipa GojoMotion-Mac.zip GojoMotion.apk; do test -s "files/$f"; done
           rm -f files/GojoMotion.html
           gh release delete "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --yes || true
-          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion B2.9" --notes "Gojo Motion B2.9, public beta. New timeline colors, beat marker pop, export mini game. The Mac download is still B1." --latest
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Gojo Motion B2.10" --notes "Gojo Motion B2.10, public beta. True blue look with square corners, light mode, update notices on every build, shape fit/fill/stretch, richer upscaler output. The Mac download is still B1." --latest
           gh release delete v1.6.0 --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
       - name: Record the result
         if: always()

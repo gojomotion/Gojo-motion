@@ -27,13 +27,13 @@ function step() {
 function over() { if (state !== 'play') return; state = 'over'; best = Math.max(best, score); wait = performance.now() + 500; clearInterval(timer); postMessage(best); }
 function box(x, y, w, h, r, c) { g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); g.fill(); }
 function draw() {
-  g.fillStyle = '#141130'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#4a3f8f'; for (const [sx, sy] of [[30, 24], [96, 58], [150, 18], [214, 44], [242, 110], [70, 128]]) g.fillRect(sx, sy, 2, 2);
-  for (const p of pipes) for (const [top, len] of [[-8, p.gap - GAP / 2 + 8], [p.gap + GAP / 2, H]]) { box(p.x, top, 24, len, 7, '#7b5cf0'); box(p.x + 4, top + 4, 4, Math.max(0, len - 8), 2, '#a58bff'); }
-  g.fillStyle = '#2ee6c5'; g.fillRect(0, H - 5, W, 5);
+  g.fillStyle = '#111f30'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#3f648f'; for (const [sx, sy] of [[30, 24], [96, 58], [150, 18], [214, 44], [242, 110], [70, 128]]) g.fillRect(sx, sy, 2, 2);
+  for (const p of pipes) for (const [top, len] of [[-8, p.gap - GAP / 2 + 8], [p.gap + GAP / 2, H]]) { box(p.x, top, 24, len, 7, '#5ca1f0'); box(p.x + 4, top + 4, 4, Math.max(0, len - 8), 2, '#8bc1ff'); }
+  g.fillStyle = '#2f8fff'; g.fillRect(0, H - 5, W, 5);
   g.save(); g.translate(50, y); g.rotate(Math.max(-0.45, Math.min(0.7, v / 420)));
-  g.fillStyle = '#5b8cff'; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
-  box(-12, v < 0 ? 0 : -5, 10, 6, 3, '#2ee6c5');
+  g.fillStyle = '#2f8fff'; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+  box(-12, v < 0 ? 0 : -5, 10, 6, 3, '#2f8fff');
   g.fillStyle = '#fff'; g.beginPath(); g.arc(3.5, -2.5, 3.2, 0, 7); g.fill();
   g.fillStyle = '#0b0d12'; g.beginPath(); g.arc(4.4, -2.3, 1.5, 0, 7); g.fill();
   g.restore();

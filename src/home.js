@@ -6,7 +6,8 @@ import { h } from './inspector.js';
 import { showControls } from './help.js';
 import { chooseLanguage, storedLang, tr } from './i18n.js';
 import { openTool } from './tools.js';
-import { onOpen as openPopups, linkedCode, RELEASE } from './site.js';
+import { chooseTheme } from './theme.js';
+import { onOpen as openPopups, updateNotice, linkedCode, RELEASE } from './site.js';
 
 const root = () => document.getElementById('home');
 export const homeOpen = () => !root().hidden;
@@ -50,6 +51,7 @@ export async function showHome({ onOpen, onError }) {
       h('input', { type: 'search', placeholder: 'Search projects', 'aria-label': 'Search projects', value: query, oninput: e => { query = e.target.value; draw(); } }),
       h('button', { onclick: showControls }, 'Controls'),
       h('button', { 'data-lang-open': '', onclick: () => chooseLanguage() }, 'Language'),
+      h('button', { 'data-settings': '', onclick: chooseTheme }, 'Settings'),
       h('button', { onclick: () => file.click() }, 'Import project'), file,
       canSync() ? h('button', { class: 'primary', 'data-connect': '', onclick: () => connectDialog(draw) }, ON_PHONE ? 'Connect to PC' : 'Connect to phone') : '',
             ),
@@ -62,6 +64,7 @@ export async function showHome({ onOpen, onError }) {
     list);
   root().hidden = false;
   if (linkedCode()) list.before(h('p', { class: 'update' }, 'You opened a share link. Open a project, long-press a clip, then Paste share code.'));
+  updateNotice();
   if (storedLang()) openPopups();
   await draw().catch(e => app.onError(`Could not read your projects: ${e.message}`));
   onStatus(text => (syncLine.textContent = text));

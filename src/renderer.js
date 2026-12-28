@@ -204,6 +204,12 @@ void main(){
 function baseSize(layer, src, W, H, scale) {
   const rx = W / src.width, ry = H / src.height;
   if (layer.fit === 'stretch' && (layer.type === 'video' || layer.type === 'image')) return [W, H];
+  if (layer.type === 'shape' && ['contain', 'cover', 'stretch'].includes(layer.fit)) { // measured to the shape's own edges, not its padded picture
+    const fx = W / (layer.w + (layer.outline || 0)), fy = H / (layer.h + (layer.outline || 0));
+    if (layer.fit === 'stretch') return [src.width * fx, src.height * fy];
+    const f = layer.fit === 'cover' ? Math.max(fx, fy) : Math.min(fx, fy);
+    return [src.width * f, src.height * f];
+  }
   // natural: one picture pixel per project pixel, shrunk only if it would not fit (never enlarged, never cropped)
   const k = layer.type === 'text' || layer.type === 'shape' ? scale : layer.fit === 'cover' || layer.fit === 'stretch' ? Math.max(rx, ry) : layer.fit === 'contain' ? Math.min(rx, ry) : Math.min(scale, rx, ry);
   return [src.width * k, src.height * k];
