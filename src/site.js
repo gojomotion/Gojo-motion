@@ -1,7 +1,7 @@
 // The public home of Gojo Motion (GitHub Pages). Update notices and share links point here; change it in one place.
 import { h } from './inspector.js';
 
-export const SITE = 'https://goojomotion.github.io/';
+export const SITE = 'https://gojomotion.github.io/';
 
 /** A share code as a link that opens the web app with the code ready to apply. */
 export const shareLink = code => `${SITE}app/#c=${code}`;
