@@ -28,9 +28,8 @@ const TOOLS = {
     run: async (file, v, run) => { const ai = await engine(), gpu = await ai.hasGpu(); const card = await ai.gpuName(); run.where(card ? `Running on your GPU (${card}).` : 'No GPU access: light mode, new frames are blends, not AI.'); run.say('Loading the AI model…'); return { ...(await ai.interpolate(file, { ...run, gpu, fps: +v, maxSide: PHONE ? 1280 : 1920 })), light: !gpu }; },
     name: o => `${o.fps}fps`, note: o => (o.light ? 'Light mode (blended frames, not AI).' : 'RIFE AI.') },
   hdr: { title: 'HDR method', done: 'HDR method done', confirm: 'Make HDR',
-    slider: { key: 'gojo-glow', label: 'Brightness', initial: '50' },
-    run: (file, v, run) => hdrBoost(file, { ...run, glow: v / 100 }),
-    name: () => 'HDR', note: o => `10-bit HLG, ${o.codecLabel}. Post this file itself, not a screen recording.` },
+    run: (file, v, run) => hdrBoost(file, run),
+    name: () => 'HDR', note: o => `HDR10, ${o.codecLabel}. Post this file itself, not a screen recording.` },
 };
 
 /** Opens the file picker straight away; the popup appears once a video is chosen. */
@@ -52,12 +51,9 @@ function start(kind, file) {
   box.oncancel = e => { if (abort) e.preventDefault(); }; // Escape must not throw away a long render
   document.body.append(box); box.showModal();
 
-  let value = tool.slider ? remembered(tool.slider.key, tool.slider.initial) : remembered(tool.option.key, tool.option.initial);
+  let value = tool.option ? remembered(tool.option.key, tool.option.initial) : '';
   const chooser = () => {
-    if (tool.slider) {
-      const num = h('b', {}, value), input = h('input', { type: 'range', min: 0, max: 100, step: 1, value, 'aria-label': tool.slider.label, oninput: e => { value = e.target.value; num.textContent = value; remember(tool.slider.key, value); } });
-      return h('label', { class: 'prop slide' }, h('span', {}, tool.slider.label), input, num);
-    }
+    if (!tool.option) return null;
     const sharpen = kind === 'upscale' && h('label', { class: 'prop' }, h('span', {}, 'Sharpen'), h('input', { type: 'checkbox', 'aria-label': 'Sharpen', ...(remembered('gojo-sharpen', '1') === '1' && { checked: '' }), onchange: e => remember('gojo-sharpen', e.target.checked ? '1' : '0') }));
     const select = h('label', { class: 'prop' }, h('span', {}, tool.option.label), h('select', { 'aria-label': tool.option.label, onchange: e => { value = e.target.value; remember(tool.option.key, value); } },
       tool.option.values.map(([v, text]) => h('option', { value: v, selected: v === value && '' }, text))));
@@ -97,7 +93,7 @@ function start(kind, file) {
     body.replaceChildren(h('video', { src: url, controls: '', loop: '', playsinline: '' }),
       h('p', { class: 'hint', role: 'status' }, `${out.width}x${out.height}, ${(out.blob.size / 1e6).toFixed(1)} MB. ${tool.note(out)}`),
       h('div', { class: 'chips' }, h('a', { class: 'btn primary', href: url, download: name, id: 'export-result' }, 'Export'), h('button', { onclick: close }, 'Cancel')),
-      h('details', {}, h('summary', {}, 'Change setting and redo'), chooser(), h('button', { onclick: run }, 'Redo')));
+      ...(tool.option ? [h('details', {}, h('summary', {}, 'Change setting and redo'), chooser(), h('button', { onclick: run }, 'Redo'))] : []));
   }
   if (tool.confirm) ask('', tool.confirm); else run();
 }

@@ -9,15 +9,17 @@ import { createRenderer } from './renderer.js';
 import { createHlgConverter, HLG_COLOR } from './hlg.js';
 
 const HDR_CODECS = [['hevc', 'hvc1.2.4.L153.B0', 'HEVC 10-bit'], ['vp9', 'vp09.02.51.10.01.09.18.09.00', 'VP9 10-bit']];
+const PQ_CODECS = [['hevc', 'hvc1.2.4.L153.B0', 'HEVC 10-bit'], ['vp9', 'vp09.02.51.10.01.09.16.09.00', 'VP9 10-bit']];
 const BITRATES = { standard: 0.09, high: 0.16, max: 0.3 }; // bits per pixel at 60 fps
 
 export function outputSize(res) {
   const k = res / Math.min(project.width, project.height), s = Math.min(1, k);
   return { scale: s, width: Math.round((project.width * s) / 2) * 2, height: Math.round((project.height * s) / 2) * 2 };
 }
-export async function hdrCodec(width, height, fps) {
+export const pqCodec = (width, height, fps) => hdrCodec(width, height, fps, PQ_CODECS);
+export async function hdrCodec(width, height, fps, codecs = HDR_CODECS) {
   if (typeof VideoEncoder === 'undefined') return null;
-  for (const [codec, str, label] of HDR_CODECS) {
+  for (const [codec, str, label] of codecs) {
     try { if ((await VideoEncoder.isConfigSupported({ codec: str, width, height, framerate: fps, bitrate: 2e7 })).supported) return { codec, str, label }; } catch { /* try the next one */ }
   }
   return null;

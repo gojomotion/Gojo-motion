@@ -16,7 +16,8 @@ Mac, Android and iPhone builds are made by the workflows in `.github/workflows/`
     src/effects.js    effect registry and presets (add new effects here)
     src/renderer.js   WebGL2 compositor, shared by preview and export
     src/export.js     frame-by-frame MP4 export and audio mix
-    src/hlg.js        HDR conversion
+    src/hlg.js        HDR export conversion (HLG)
+    src/pq.js         HDR method conversion (HDR10 PQ)
     src/media.js      importing files
     src/shapes.js     shape layers
     src/markers.js    markers and beat detection

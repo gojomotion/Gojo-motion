@@ -1,15 +1,12 @@
-// HDR tool colour maths: white reaches the peak, black stays black, colours keep their ratios and nothing clips to white.
-import { createBrightConverter } from '../src/hlg.js';
-const A = 0.17883277, B = 0.28466892, C = 0.55991073, inv = s => (s <= 0.5 ? s * s / 3 : (Math.exp((s - C) / A) + B) / 12);
-const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-const to2020 = ([r, g, b]) => [0.6274 * r + 0.3293 * g + 0.0433 * b, 0.0691 * r + 0.9195 * g + 0.0114 * b, 0.0164 * r + 0.088 * g + 0.8956 * b];
-const COLORS = { white: [255, 255, 255], black: [0, 0, 0], 'light pink': [255, 200, 220], 'light blue': [180, 220, 255], cream: [250, 240, 200], red: [255, 0, 0], blue: [0, 0, 255], grey: [128, 128, 128], shadow: [40, 30, 50] };
-for (const glow of [0, 0.4, 1]) for (const [name, rgb] of Object.entries(COLORS)) {
-  const out = createBrightConverter(2, 2, glow)(new Uint8ClampedArray([...rgb, 255, ...rgb, 255, ...rgb, 255, ...rgb, 255]));
-  const y = (out[0] - 64) / 876, cb = (out[4] - 512) / 896, cr = (out[5] - 512) / 896;
-  const R = y + 1.4746 * cr, Bl = y + 1.8814 * cb, G = (y - 0.2627 * R - 0.0593 * Bl) / 0.678;
-  const scene = [R, G, Bl].map(v => inv(Math.min(1, Math.max(0, v)))), Ys = 0.2627 * scene[0] + 0.678 * scene[1] + 0.0593 * scene[2];
-  const shown = scene.map(v => v * Ys ** 0.2); // what an HLG screen displays
-  const want = to2020(rgb.map(lin)), hue = a => a.map(v => (v / (Math.max(...a) || 1)).toFixed(2)).join(',');
-  console.log(glow, name.padEnd(10), 'peak', Math.max(...shown).toFixed(3), '(was', Math.max(...want).toFixed(3) + ')', 'ratio', hue(shown), 'was', hue(want));
+// HDR method colour maths against reference values taken from ffmpeg/zimg running the recipe on flat colour patches.
+import { createPqConverter } from '../src/pq.js';
+const REF = [[[255, 255, 255], [723, 512, 512]], [[0, 0, 0], [64, 512, 512]], [[128, 128, 128], [567, 512, 512]], [[64, 64, 64], [423, 512, 512]], [[255, 0, 0], [523, 424, 620]],
+  [[0, 255, 0], [677, 415, 471]], [[0, 0, 255], [385, 690, 549]], [[200, 150, 120], [615, 483, 533]], [[20, 20, 20], [233, 512, 512]], [[235, 235, 235], [704, 512, 512]]];
+let worst = 0;
+for (const [rgb, want] of REF) {
+  const o = createPqConverter(2, 2)(new Uint8ClampedArray([1, 2, 3, 4].flatMap(() => [...rgb, 255]))), got = [o[0], o[4], o[5]];
+  worst = Math.max(worst, ...got.map((v, i) => Math.abs(v - want[i])));
+  console.log(rgb.join(','), 'got', got.join(' '), 'want', want.join(' '));
 }
+console.log('worst difference', worst, 'of 1023');
+if (worst > 2) process.exit(1);
