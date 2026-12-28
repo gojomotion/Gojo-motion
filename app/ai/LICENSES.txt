@@ -1,0 +1,4 @@
+rife-4.25-fp32.onnx: Practical-RIFE 4.25 (https://github.com/hzwer/Practical-RIFE), MIT License, Copyright (c) hzwer. ONNX export from https://github.com/bvdmitri/webtween (MIT).
+realesr-animevideov3.onnx: Real-ESRGAN anime video v3 (https://github.com/xinntao/Real-ESRGAN), BSD 3-Clause License, Copyright (c) 2021, Xintao Wang. ONNX conversion by skillsafe-ai.
+onnxruntime-web: MIT License, Copyright (c) Microsoft Corporation.
+realesr-general-x4v3.onnx: Real-ESRGAN general x4v3 and its wdn variant blended 50/50 (https://github.com/xinntao/Real-ESRGAN, release v0.2.5.0), BSD 3-Clause License, Copyright (c) 2021, Xintao Wang. ONNX export by Gojo Motion.
